@@ -76,7 +76,8 @@ confirmed. (This is `thinkwise-sf-base`'s ask-don't-default convention at this
 skill's own grain.)
 
 Follow `thinkwise-sf-base`'s "Shared conventions" section (confirm-before-mutate,
-ask-don't-default) at this skill's own grain: before the first `stage_resource`/`commit_resource` call,
+ask-don't-default) at this skill's own grain: before the first write (normally one
+`stage_and_commit_resources` call per subject — layouts, then their conditions),
 propose to the user — in plain language — the target column(s) or rows to style, the condition(s) that
 will trigger each, and the colour/severity mapping for each state. Use the "Common use cases" colour
 table below as a starting point to *propose*, not a default to apply silently. Get explicit confirmation
@@ -153,6 +154,9 @@ Same reasoning as prefilters/tasks (see `thinkwise-sf-prefilters` for the genera
 column-vs-query framing), applied to the 18-value enum above:
 
 - **Equal to / Not equal to** — discrete states (`status = BLOCKED`, `interface_status != PROCESSED`).
+  A constant compared with a look-up's identity key (`feature_status_id = 3`) only holds if that
+  look-up gets the same ids in every environment: seed its rows with explicit ids (`identity_insert`
+  on SQL Server) in the script that creates them, or compare a stable code column instead.
   With Not equal to, decide deliberately whether `NULL` should count as exceptional. For a
   boolean-domain column, the plain string literal `"true"`/`"false"` is accepted directly as the
   constant `value` — no special encoding needed.

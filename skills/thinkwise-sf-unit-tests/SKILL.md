@@ -35,9 +35,8 @@ straight to phase 3.
    the `thinkwise-sf-base` "Confirm-before-mutate" convention applied at this skill's
    own grain.
 3. **Build** — once approved, create the `unit_test` row(s) and their input/output/filter/message
-   children via the connector's staging flow (`stage_resource` → `patch_resource` → `commit_resource`,
-   or `stage_task` for lifecycle tasks). See "Building a unit test" below for entity order and the
-   mock-data gap.
+   children — **(Indicium MCP)** one `stage_and_commit_resources` call per test (see step 5 for the
+   shape), `stage_task` for bound/lifecycle tasks. See "Building a unit test" below for entity order.
 
 ## Domain and entity discovery
 
@@ -148,11 +147,12 @@ property to pull them in.
 5. **Link mock data — only if the logic actually needs it.** A test whose control procedure only
    reads/writes the cursor row's own columns (the common case for a simple default expression) needs no
    `data_set` at all — the input/output rows from step 3 are sufficient; skip straight to step 6. Only
-   when the scenario depends on other rows/tables existing: create/reuse a `data_set` row, link it via
-   `unit_test_data_set` — **if linking a data set to a test that has no existing link fails outright
-   (not a permissions issue), fall back to `preparation_query`/`assertion_query` with plain SQL instead
-   of this pipeline for that test**, remembering to wrap any explicit identity-column values in
-   `SET IDENTITY_INSERT <table> ON`/`OFF` — then follow **`references/mock_data_guide.md`** for the full, confirmed-working
+   when the scenario depends on other rows/tables existing: create/reuse a `data_set` row and link it by
+   adding **`unit_test_data_set.mock_data` under `unit_test`** (a plain `unit_test_data_set` add under
+   `unit_test` answers `detail_nav_not_found`, even with a `detail_nav`). **(Indicium MCP)** One
+   `stage_and_commit_resources` call carries the test → its `*_parmtr_overview` rows → `data_set` → that
+   link. Plain-SQL alternative: `preparation_query`/`assertion_query`, wrapping any explicit
+   identity-column values in `SET IDENTITY_INSERT <table> ON`/`OFF`. Then follow **`references/mock_data_guide.md`** for the full, confirmed-working
    step-by-step recipe (create the data set → `task_create_data_set_tab` per table, in FK dependency
    order → select columns to mock via `task_data_set_col_selection_select` → `task_create_tab_data` per
    row → set values via `tab_data_col_overview`). That guide also covers: `task_import_unit_test_data_set`
@@ -198,6 +198,9 @@ property to pull them in.
    `cancelled`. `task_show_unit_test_code` (param `rdbms_type`) previews the generated test SQL without
    running it — use it in the Software Factory; through the write API it can't be committed.
    `task_cancel_job` stops a running batch.
+   **SF 2026.3+ (per the 2026.3 release notes; not yet verified live):** the "Object overview" tab is
+   replaced by a "Unit test coverage" screen, the "View unit test code" task is removed, unit test code
+   is generated together with the control procedures, and `unit_test_result.rdbms_type` is added.
 8. **Lifecycle housekeeping**: `task_copy_unit_test` (clone the definition, not the mock data link, to a
    new id; re-check copied input/output rows after a cross-table copy), `task_rename_unit_test`, `task_delete_unit_test`, `task_activate_unit_test`/
    `task_deactivate_unit_test`. Prefer deactivating a temporarily-broken test over deleting it — see

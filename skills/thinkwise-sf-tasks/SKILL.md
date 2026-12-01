@@ -33,7 +33,7 @@ one with `search_domain_capabilities`.
 
 This is the task-grain application of `thinkwise-sf-base`'s "Confirm-before-mutate"
 convention (see its Shared conventions section) — don't restate that rule, apply it. Before the first
-`stage_resource`/`stage_task` call for a new or changed task, state the plan and get it confirmed. For
+write or `stage_task` call for a new or changed task, state the plan and get it confirmed. For
 a task, "the plan" means naming:
 
 - The **task type** (`task_type_id`) and whether it's **bound or unbound** — and if bound, to which
@@ -53,17 +53,19 @@ of confirming it separately once the task is already being staged.
 A brand-new task's pieces have to be created in this order; the API rejects several of the
 shortcuts:
 
-1. **The `task` row first** — an ordinary `stage_resource`(add)/`patch_resource`/`commit_resource`
-   on `task`, keyed by `task_id`, staged **under its `branch`** (`parent_entity_set` `branch`); a bare
-   add is refused. There is no dedicated "create task" bound task — the same as creating a `tab`. Nothing else below can exist before
-   this row does.
-2. **Bind it to a table via `tab_task`, if it's a table task** — keyed by `(tab_id, task_id)`.
-   Setting `tab_task.task_id` to a `task_id` that doesn't exist yet is rejected outright, even
-   though the field presents as an ordinary editable string — it's enforcing that the `task` row
-   exists first.
-3. **Add its parameters via `task_parmtr`** — keyed by `(task_id, task_parmtr_id)`, a child of
-   `task`, **not** of `tab_task`. If a parent-based add doesn't resolve a navigation to `task`,
-   fall back to a plain add with the full key supplied as explicit fields.
+1. **The `task` row first** — an ordinary add on `task`, keyed by `task_id`, **under its `branch`**
+   (`parent_entity_set` `branch`); a bare add is refused. There is no dedicated "create task" bound
+   task — the same as creating a `tab`. Nothing else below can exist before this row does.
+2. **Add its parameters via `task_parmtr`** — keyed by `(task_id, task_parmtr_id)`, added under
+   `task` (**not** under `tab_task`).
+3. **Bind it to a table via `tab_task`, if it's a table task** — keyed by `(tab_id, task_id)`, then
+   `tab_task_parmtr` per parameter fed by a column. Setting `tab_task.task_id` to a `task_id` that
+   doesn't exist yet is rejected outright, even though the field presents as an ordinary editable
+   string — it's enforcing that the `task` row exists first.
+
+   Steps 1–3 go in **one `stage_and_commit_resources` call** in that order: `task` → `task_parmtr` →
+   `tab_task` → `tab_task_parmtr` (general rules: `thinkwise-sf-base`, "Bulk writes:
+   `stage_and_commit_resources`").
 4. Only once all three exist does the control-procedure flow apply: **Generate code group** to
    materialize the `task_<task_id>` placeholder, then write/assign a template, then generate the
    actual code. See `thinkwise-sf-control-procedures` for that sequence in
@@ -214,8 +216,8 @@ object name, read it back, and on a refusal set it in the Software Factory inste
 
 ## Pre-flight checklist
 
-- **Create in order**: `task` → `tab_task` (if table task) → `task_parmtr` → generate code group →
-  assign template → generate object code. Each step's API rejects the ones that skip ahead.
+- **Create in order**: `task` → `task_parmtr` → `tab_task` (if table task) → `tab_task_parmtr` (the
+  first four in one batch) → generate code group → assign template → generate object code. Each step's API rejects the ones that skip ahead.
 - **Add the table's PK as an explicit `task_parmtr`** on any table task whose logic needs to
   identify the row — it is never supplied automatically.
 - **Check `task_type_id` before assigning a template.** Only `STORED_PROCEDURE` goes through the

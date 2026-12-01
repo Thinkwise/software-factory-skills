@@ -71,7 +71,7 @@ reuse or extend, or the difference is trivially and entirely a presentation chan
 |---|---|---|---|---|
 | Table (subject) variant | `tab` (default) | `tab_variant_overview` | `tab_id, tab_variant_id` | Plain add against `tab_variant` (flat, no parent) — `task_create_tab_variant` exists but is not usable through the write API (see "Creating, copying, renaming, deleting a table variant") |
 | Task variant | `task` (default) | `task_variant`/`task_variant_overview` | `task_id, task_variant_id` | `task_create_task_variant` — see `thinkwise-sf-tasks` |
-| Report variant | `tab_report`/report master (default) | `report_variant` + `report_variant_overview` | `report_id, report_variant_id` | Plain `stage_resource` add against `report_variant` — the known-working route; a bound `task_create_report_variant` (on `report`) does exist but is untested, and may hit the same form-variant staging problem as `task_create_tab_variant` |
+| Report variant | `tab_report`/report master (default) | `report_variant` + `report_variant_overview` | `report_id, report_variant_id` | Plain add against `report_variant` — the known-working route; a bound `task_create_report_variant` (on `report`) does exist but is untested, and may hit the same form-variant staging problem as `task_create_tab_variant` |
 
 A table variant is by far the most structurally rich of the three — it carries not just its own
 scalar settings but a full family of child `tab_variant_*_overview` entities, one per configurable
@@ -107,7 +107,8 @@ same pattern as tables/columns/tasks elsewhere in the model. **Creating** does n
   the write API on SF 2026.2). Instead add `tab_variant` directly, flat with no parent, sending
   `model_id`, `branch_id` (key lookups with `value_kind: "data"`), `tab_id` and `tab_variant_id`
   first, then any description. On commit SF creates the child overview rows itself (e.g.
-  `tab_variant_col_overview`, form, grid, prefilter overviews) — patch those afterwards.
+  `tab_variant_col_overview`, form, grid, prefilter overviews) — edit them later in the same
+  `stage_and_commit_resources` call, after the add (see `thinkwise-sf-base`'s "Bulk writes").
   `generate_transl_object` defaults to `false`; set it to `true` when the variant needs its own
   translation. Reported on SF 2026.2, the variant's own translation (type 281) appears only at
   definition generation, not right after the add — see `thinkwise-sf-translations`.
@@ -126,7 +127,9 @@ field-level list below), each independently overridable. **Many of them only tak
 `apply_*` flag on `tab_variant` switched on** (`apply_main_screen_type_id`,
 `apply_detail_screen_type_id`, `apply_icon`, `apply_page_size`, `apply_badge_interval`,
 `apply_max_no_of_records`, `apply_no_of_cols_in_form`, …): set the flag together with the value, flag
-first.
+first — on `tab_variant` itself (`tab_variant_overview` refuses them, `unknown_property`). `tab_variant.allow_edit_grid` did not keep a value written to it (it read back null; seen
+once): to get an editable grid on a variant, set `allow_edit_grid` on the base `tab` and limit the
+columns per variant instead.
 
 ## Inheritance — the mechanic that actually matters
 
@@ -237,7 +240,7 @@ what to test on a variant, read `references/variant_maintenance.md`.
 - **Ask before deciding** whether a variant is warranted at all, which kind, and its name — per the
   Golden rule above — whenever the framework doesn't make it obvious.
 - **Create in the right order**: the `tab_variant` add (or the equivalent for task/report
-  variants) first, committed; only then patch the auto-populated child `*_overview` rows. Don't use
+  variants) first; edit the auto-populated child `*_overview` rows after it, in the same batch. Don't use
   `task_create_tab_variant` — its parameters can't be set through the write API.
 - **Field-level settings with an `apply_*` flag need that flag on** — set `apply_<field>` on
   `tab_variant` before (or with) the value, or the override has no effect. Per-row overrides without a

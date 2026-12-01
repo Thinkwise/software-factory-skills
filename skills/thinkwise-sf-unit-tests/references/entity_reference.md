@@ -140,7 +140,9 @@ Set `parmtr_id` to the column id, task-parameter id, subroutine-parameter id, *o
 (e.g. `cursor_from_col_id`) — the row auto-resolves the matching `unit_test_parmtr_id` and the
 parameter-kind `type_of_object` (see the note on that field name above) regardless of which kind of
 parameter it turned out to be: `32` task parameter, `1` column, `826` fixed parameter, `92` reference.
-**Never send `unit_test_parmtr_id` or `type_of_object` yourself.** On an output row with
+**Never set `unit_test_parmtr_id` or `type_of_object` as properties yourself** — but on an *edit* of an
+existing `unit_test_input_parmtr_overview`/`_output_parmtr_overview` row, `type_of_object` is part of the
+key: read the row first and send its value in `key` (omitting it answers `invalid_key`). On an output row with
 `unit_test_parmtr_type` set, `unit_test_parmtr_id` becomes `parmtr_id` plus `_type` or `_mand`. Query
 `unit_test_object_parmtr` (read-only) for the exact `unit_test_parmtr_id` and `type_of_object` each
 input and output of the test may use. Then set `input_value`, or `unit_test_condition` +
@@ -186,7 +188,7 @@ sufficient. Only reach for the steps below when the scenario genuinely depends o
 | Entity | Key | Notes |
 |---|---|---|
 | `data_set` | `data_set_id` | `data_set_description`, `use_preparation_query`, `preparation_query`, audit columns. Nav props: `transl_model_id`/`lookup_model_id`/`list_model_id` only — **no nav chain to child row data**. |
-| `unit_test_data_set` | `unit_test_id, data_set_id` | Junction linking a test to a data set (nav'd from `unit_test` as `.mock_data`). Bound task `task_from_unit_test_data_set_to_data_set_via_unit_test_modeler` opens the Software Factory "Mock data" screen for this link. **Adding this as a dependent record under either `unit_test` or `data_set` fails outright** (a detail-navigation-not-found error) **even with full permissions** — the relationship is exposed under a qualified/compound target name the connector's own parent-detection can't resolve; don't keep retrying that route. **A fresh top-level add is a different story and is permission-gated like everything else in this file, not a separate structural gap**: stage an empty add first — if `model_id`/`branch_id` come back `hidden` in the staged fields, that's the standard missing-grant signal (see "Permissions" in `mock_data_guide.md`). Once they come back `editable`, patch all four key fields (`model_id`, `branch_id`, `unit_test_id`, `data_set_id`) together in one call to commit cleanly. Patching only `unit_test_id`/`data_set_id` while `model_id`/`branch_id` are still unset 403s regardless of which property is patched first, which can look like a deeper bug but is just the same missing-context symptom under a misleading error. If the grant genuinely can't be obtained, fall back to `preparation_query`/`assertion_query` (see `mock_data_guide.md`'s note near the top) instead of the `data_set`/`tab_data` pipeline for that test. |
+| `unit_test_data_set` | `unit_test_id, data_set_id` | Junction linking a test to a data set (nav'd from `unit_test` as `.mock_data`). Bound task `task_from_unit_test_data_set_to_data_set_via_unit_test_modeler` opens the Software Factory "Mock data" screen for this link. **Add it through the entity-set variant `unit_test_data_set.mock_data` under `unit_test`**, sending `data_set_id` — a plain `unit_test_data_set` add under `unit_test` answers `detail_nav_not_found`, even with a `detail_nav`. (Indicium MCP) It can sit in the same `stage_and_commit_resources` call as the test and the `data_set`. If `model_id`/`branch_id` come back `hidden` on a staged add, that's the missing-grant signal (see "Permissions" in `mock_data_guide.md`). |
 
 **`data_set_tab`, `data_set_col_selection`, `tab_data`, `tab_data_col_overview` — the actual row/column
 mock-data entities — DO exist as queryable and writable OData entity sets end-to-end

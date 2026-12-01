@@ -45,7 +45,7 @@ existing group already covering that subject.
 
 Don't confirm these decisions one at a time as they come up mid-build — that produces a series of
 disconnected yes/no prompts and lets an earlier answer quietly commit you before the later ones are
-even asked. Before making the first `stage_resource`/`stage_task` call, work through
+even asked. Before making the first write or `stage_task` call, work through
 `references/menu_design_guide.md`'s "Recommended design workflow" (its steps 1-6: personas/goals,
 legitimate starting points, organizing principle, clustering/naming, menu type, new-vs-existing menu)
 against the actual request, and turn the result into **one written plan** that bundles every decision
@@ -206,13 +206,16 @@ answer would get too large (see `thinkwise-sf-base`'s token-bloat warning). What
   `menu_type` only. Confirm `menu_type` first: it was still editable on an edit of a menu without
   groups (verified on SF 2026.2), but is reported to lock once the menu has groups.
 - **`menu_platform` can come back `readonly` at create** with a model- and version-dependent default
-  (`8` = `universal` in one model, `1` = `windows` in another) — don't assume either. Re-read it after
+  (`8` = `universal`, `1` = `windows` and `9` seen in different models) — don't assume any. Re-read it after
   commit; if it isn't the platform the user runs, say it has to be changed in the Software Factory UI.
 - **`list_bar_item` has no icon field** — a menu item shows its target table's icon, so set the icon on
   the table (see `thinkwise-sf-icons`).
 - **Stage the `menu` as a dependent record of `branch`** (`parent_entity_set: "branch"`,
   `parent_key: {model_id, branch_id}`). `(Indicium · single-domain)` a bare add is always refused;
   elsewhere try it if you like, but the branch route works on both.
+- **One `stage_and_commit_resources` call per menu graph**: `menu` → `list_bar_grp` (under `menu`) →
+  `list_bar_item` (under its group, `menu_item_type` before its target) — general rules in
+  `thinkwise-sf-base`, "Bulk writes: `stage_and_commit_resources`".
 - **`task_copy_menu` clones a whole group/item structure** — the fast start for a new platform
   variant of a menu you already have.
 

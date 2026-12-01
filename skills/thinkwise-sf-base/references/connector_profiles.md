@@ -8,7 +8,7 @@ scope-tagged rule against it.
 
 | Axis | Value | Recognise it by |
 |---|---|---|
-| **Connector profile** | **Indicium MCP** (official) | tools `search_domain_capabilities`, `get_entity_definition`, `get_task_definition`, `execute_odata_query`, `stage_resource`, `stage_task`, `patch_resource`, `commit_resource`, `abort_resource` |
+| **Connector profile** | **Indicium MCP** (official) | tools `search_domain_capabilities`, `get_entity_definition`, `get_task_definition`, `execute_odata_query`, `stage_resource`, `stage_task`, `patch_resource`, `commit_resource`, `abort_resource`, `delete_record`; Indicium 2026.3+ adds the batch tool `stage_and_commit_resources` |
 | | **Legacy sf-mcp-server** (unofficial, older) | tools `create_entity`, `query_entities` (direct OData create/read, no staging) |
 | | **No connector** | neither tool set present; work from metadata the user pastes (e.g. `get_sf_metadata` JSON) and hand over SQL or a plan |
 | **Domain layout** (Indicium only) | **split-domain** | several domains such as `sf/manage_tasks`, `sf/manage_process_flows`, `sf/manage_subroutines`, `manage_unit_tests` |
@@ -35,6 +35,7 @@ everywhere its skill applies.
 
 | Tag | Applies when |
 |---|---|
+| `(Indicium MCP)` | any Indicium MCP connector, either domain layout |
 | `(Indicium · split-domain)` | Indicium MCP with split domains |
 | `(Indicium · single-domain)` | Indicium MCP with the single `sf/software_development` domain |
 | `(legacy sf-mcp-server)` | the older unofficial connector |
@@ -51,6 +52,7 @@ next to it. Don't record it as broken — record the difference with the right t
 |---|---|---|---|
 | Entity and field names, enums, naming conventions in the sf-* skills | yes | yes (check older meta-model) | yes |
 | Staging hazards in base (refusal shape, property order, branch lock, `value_kind`) | yes | no — writes are direct; a refusal is an HTTP error | n/a |
+| Bulk writes with `stage_and_commit_resources` | Indicium 2026.3+; older: one `stage_resource`/`commit_resource` per record | no — parallel `create_entity` calls | n/a |
 | Adds under a parent (`parent_entity_set`, `detail_nav`, variant entity sets) | yes | no — create the row with its full key | n/a |
 | Bound tasks (`task_generate_code_grp`, `task_create_*`, jobs) | yes | not offered | manual in the Software Factory |
 | Domain names in skills | per layout | not used | not used |
@@ -69,10 +71,10 @@ Same Software Factory version (2026.2), different Indicium domain layout:
 |---|---|---|
 | `process_variable` add | flat add accepted (`sf/manage_process_flows`) | flat add refused; add `process_variable.process_variable_modeler` under `process_flow` |
 | `tile` add | under `tile_grp` via `tile.gui_modeler_tile` | under-parent add answers `detail_nav_not_found`; a flat add with the full key works |
-| `web_connection_endpoint_parmtr` add | under `web_connection_endpoint` via `..._parmtr.gui_modeler_web_connection_endpoint_parmtr` | under-parent add answers `detail_nav_not_found`; a flat add with the full key works |
-| `web_connection_endpoint_output_parmtr` add | not verified; try under `web_connection_endpoint` first | same as the endpoint parameter: a flat add with the full key works |
+| `web_connection_endpoint_parmtr` add | under `web_connection_endpoint` via `..._parmtr.gui_modeler_web_connection_endpoint_parmtr` | the same under-parent variant set works (verified 2026-11-30; the plain set answers `detail_nav_not_found`); a flat add with the full key also works |
+| `web_connection_endpoint_output_parmtr` add | not verified; try under `web_connection_endpoint` first | under the parent via `..._output_parmtr.gui_modeler_web_connection_endpoint_output`, or a flat add with the full key |
 | `map_data_mapping` row | every add route and the `map_data_mapping_overview` edit failed | edit the pre-listed candidate in `map_data_mapping_overview`; a flat add stages with read-only null keys |
-| `scheduler.add_activity_task_id` patch | refused (`unknown_property`) | accepted; it then opens `activity_start_task_parmtr_id` |
+| `scheduler.add_activity_task_id` patch | refused (`unknown_property`) | accepted once a `tab_task` links the task to the table (else 403); it then opens `activity_start_task_parmtr_id`, which takes only a date/datetime parameter |
 | `scheduler_view`, `scheduler_view_resource_col`, `scheduler_view_conditional_layout` | read-only in `sf/manage_datamodel`, writable in `sf/manage_scheduler` | writable |
 | `subroutine` | writable only in `sf/manage_subroutines` (read-only stub in `sf/manage_control_procedures`) | writable |
 | `oauth_server` configuration fields (`authorization_url`, `token_url`, `client_id`, `client_secret`, `scope`, …) | only the key fields exposed in `sf/manage_webconnections` | all exposed, plus `task_encrypt_oauth_key` |

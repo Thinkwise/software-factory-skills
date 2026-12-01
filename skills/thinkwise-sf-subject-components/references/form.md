@@ -37,11 +37,10 @@ columns; prefer a **Task** for a short, parameter-driven operation rather than a
 | `next_tab_default_expanded` | flag | Off = section starts collapsed, showing no fields until expanded. |
 | `form_col_max_space` (read-only) | decimal (%) | Universal UI's calculated per-field size, derived from field/label width and the model's floating-label strategy — informational, not directly settable. |
 
-**Unverified aside**: `col` also carries a `section` field (`Edm.Int16`, enum, values like
-`start_tab_same_grp_start_line` encoding tab/group/line position as one packed number). It correlates
-exactly with `field_on_next_tab` / `form_field_in_next_grp` / `field_in_next_col`, and is very likely a
-computed/derived summary of those three booleans rather than something to set directly — not
-independently confirmed, so verify before writing to it directly instead of through the three booleans.
+`col` also carries a `section` field (`Edm.Int16`, enum, values like
+`start_tab_same_grp_start_line` encoding tab/group/line position as one packed number). It is derived
+from `field_on_next_tab` / `form_field_in_next_grp` / `field_in_next_col` — set those three booleans;
+never write `section`.
 
 ## Groups vs. sections
 
@@ -64,9 +63,10 @@ in `col`. Setting either label field also auto-creates a placeholder row in `tra
 next_tab labels, no separate type for sections — `transl_object_id`=the underscored label,
 `appl_lang_id='en-US'`) with `transl` set to a bracketed placeholder like `[Account_details]` and
 `approval_status=0`. The bracket placeholder, not the underscored code, is what actually renders in
-the UI until fixed — after every new group/section label, `stage_resource(action="edit",
-entity_set="transl_object_transl", key={...})` → `patch_resource` to set `transl` to the real
-human-readable text (spaces/`&` intact) and `approval_status=1` → `commit_resource`. `transl_object_transl`
+the UI until fixed — in the same `stage_and_commit_resources` call that sets the label, after the
+`col` record, add an edit record on `transl_object_transl` (type 33, underscored id) setting `transl`
+to the real human-readable text (spaces/`&` intact), then `approval_status=1` (after the text, or it
+resets to 0). `transl_object_transl`
 rows are scoped by `model_id`+`branch_id`+`transl_object_id`, not per table/column — if the same label
 text is reused across tables (e.g. "Name" on two different forms), fix its translation once and check
 via `execute_odata_query` before repeating the work for a second table using the same label.
@@ -91,9 +91,9 @@ field order by hand when a Grid and Form should track each other closely.
    sections with `next_tab_default_expanded = false` — never the primary task or a section with active
    validation errors. When a group/section gets an icon, set `form_next_grp_icon_id`/`next_tab_icon_id`
    to a suitable one per `thinkwise-sf-icons`'s form-navigation guidance (simple,
-   recognizable at ~16px) rather than an arbitrary pick — but per that skill's own guidance, an icon
-   isn't mandatory on every group; add one only where it earns its place (collapsed sections, repeated
-   patterns across forms). **Cover the first visible field too** — the leading identity/PK column(s)
+   recognizable at ~16px) rather than an arbitrary pick. Give every group label an icon: the Software Factory flags a
+   reachable group label without one (`reachable_group_label_without_icon`), and variants inherit
+   the column's icon. **Cover the first visible field too** — the leading identity/PK column(s)
    that come before the first semantic group are still part of the Form and need a group of their own
    (e.g. an "Identity" group covering the record's own id and any leading display-name field), not left
    stranded outside any group just because they happen to come first. If a leading column is hidden

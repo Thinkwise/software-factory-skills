@@ -18,15 +18,11 @@ Places one `cube_field` into exactly one area of exactly one `cube_view`. Confir
 parameters** on either binding (`cube_view_field` or the mirror `cube_view_field_set_up`) — it exists
 to back the SF's own visual drag-and-drop panel, where the target area is implied by which UI
 drop-zone triggered it. Via an MCP connector, don't try to call this task — **just patch
-`cube_view_field.cube_area` directly** with `stage_resource`/`patch_resource`/`commit_resource`; it's
-a plain field, not a snapshot-gated one. **This field has also been seen silently dropping when set
-together with other fields in one combined write** (the general "last field in a combined write can
-drop" quirk — see `thinkwise-sf-data-model`) — after patching `cube_area`, re-read the row
-back and confirm the value actually stuck. **Re-tested and fixed**: setting `cube_area`
-*last* among the properties in one combined `stage_resource`/`patch_resource` call (after `order_no` and
-any other field being changed alongside it) avoided the drop entirely — both fields held correctly with
-no follow-up patch needed. Order the properties this way instead of isolating `cube_area` into its own
-call.
+`cube_view_field.cube_area` directly** in the record; it's a plain field, not a snapshot-gated one.
+In older stage → patch writes it **silently dropped when set together with other fields** (the general
+"last field in a combined write can drop" quirk — see `thinkwise-sf-data-model`); sending it *last*
+(after `order_no` and anything else in the record) fixed that. A `stage_and_commit_resources` add with
+`cube_area` before `order_no` held, but keep `cube_area` last anyway and read the row back.
 
 Other confirmed fields: `order_no`/`abs_order_no` (field order within its area), `field_width`
 (pixels), `sort_order` (`asc`/`desc`) + `sort_by_cube_field_id` (sort this category/series by

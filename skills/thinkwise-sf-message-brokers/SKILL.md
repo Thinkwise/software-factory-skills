@@ -10,9 +10,13 @@ generic MQTT broker). Under it you model **messages** — topic and payload temp
 **Publish message** process action — and **subscriptions** — topic filters that start a **system flow**
 for every arriving message, with parts of the message mapped onto process variables.
 
-Publishing arrived in 2026.2 and subscriptions in 2026.3; MQTT is the only protocol. Last will, user
-properties, payload format and request/reply ("reply expected") need MQTT 5.0. Check the platform
-version before promising a feature.
+Publishing arrived in 2026.2; subscriptions are announced for 2026.3 but already existed on a
+pre-2026.3 SF tested 2026-11-30. MQTT is the only protocol. Last will, user properties, payload format
+and request/reply ("reply expected") need MQTT 5.0. Check the platform before promising a feature.
+
+**SF 2026.3+ (per the 2026.3 release notes; not yet verified live):** changing message brokers is
+person-only — an agent may be refused, and the Software Factory answers with a message explaining why;
+hand that step to a person. (On a pre-2026.3 SF the 2026-11-30 test could still create them.)
 
 **When to use what:**
 
@@ -30,7 +34,7 @@ of its parent. Several are only addable through an `_overview` entity-set varian
 
 | Object | Add through | Parent | Notes |
 |---|---|---|---|
-| Broker | `message_broker` | `branch` | `message_protocol` mqtt; adding it auto-creates `message_broker_mqtt` (connection settings) — edit that row, don't add one |
+| Broker | `message_broker` | `branch` | `message_protocol` mqtt; adding it auto-creates `message_broker_mqtt` (connection settings; `tls_enabled` defaults true) — edit that row, don't add one |
 | Message | `message_broker_message_mqtt_overview` | `message_broker` | Topic, payload, QoS, retain, expiry, content type, payload format, reply expected |
 | Message input parameter | `message_broker_message_mqtt_input_parmtr_overview` | the message overview row | Name, default value, pre-processing — send `pre_processing` (0 = none) on the add although it isn't marked mandatory; leaving it out fails with 422 (null insert) |
 | Subscription | `message_broker_subscription_mqtt_overview` | `message_broker` | `process_flow_id`, `mqtt_topic_filter`, `max_qos_level` in one record |
@@ -62,6 +66,11 @@ Before creating anything, agree with the user on the **MQTT contract** — it ou
 6. User flows that publish: a task or table task as starting point → Publish message → stop.
 7. Map the Publish message inputs and the task outputs.
 8. Generate, validate, deploy, sync to IAM, enable subscriptions in Indicium, restart.
+
+**(Indicium MCP)** One `stage_and_commit_resources` call per broker: broker → `message_broker_mqtt`
+edit (the row exists once the broker commits) → message → input parameter → subscription → mapping,
+with the subscribed system flow and its variables built before it. General rules: `thinkwise-sf-base`
+"Bulk writes: `stage_and_commit_resources`".
 
 ## Publishing
 
@@ -103,7 +112,7 @@ copy.
   Staging accepts a longer prefix, so check the length yourself.
 - **A subscription's process flow must be a system flow**, and its variables must exist before
   mappings can reference them; the flow becomes read-only on the subscription once mappings exist.
-  Staging accepts a non-system flow — confirm the flow is a system flow (`is_system_flow`) yourself.
+  The write accepts a non-system flow; only validation checks it — confirm `is_system_flow` yourself.
 - **Placeholders are inserted as text.** Quote them in a JSON payload template (`"x":"{x}"`) so a null
   or empty value still yields valid JSON, and make the receiver accept quoted numbers.
 - **Broker secrets are not synced** between the Software Factory and IAM — set them per environment.
@@ -117,7 +126,8 @@ model objects; check for collisions first.
 
 ## Pre-flight checklist
 
-- Platform version supports what's planned (publish 2026.2+, subscriptions 2026.3+, MQTT 5.0 features).
+- Platform supports what's planned (publish 2026.2+, subscriptions — check the entities exist, MQTT 5.0
+  features).
 - Topic/payload contract agreed with the user, including nullable fields and retained topics.
 - Process variables created before actions and mappings; every task output mapped explicitly.
 - Boolean JSON fields mapped to a text domain, converted in the task.

@@ -26,6 +26,10 @@ Get the user's explicit confirmation.
 | Table report parameter | add `tab_report_parmtr` under `tab_report` (key `tab_id, report_id, col_id, report_parmtr_id`) | `report_parmtr_id`, `col_id` — the column the parameter takes its value from |
 | Report group | add `tab_report_grp` under `tab` (key `tab_id, tab_report_grp_id`) | `tab_report_grp_id`, `tab_report_grp_description` (mandatory), `order_no` |
 
+Add a whole report in **one `stage_and_commit_resources` call**: `report` → `report_parmtr` →
+`tab_report_grp` → `tab_report` → `tab_report_parmtr` (general rules: `thinkwise-sf-base`, "Bulk
+writes: `stage_and_commit_resources`").
+
 ## Naming
 
 Reports share one id namespace with tables, tasks and process flows, and SF derives program objects

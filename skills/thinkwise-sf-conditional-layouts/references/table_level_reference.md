@@ -76,7 +76,9 @@ Real verified example (`booking_hour.friday_total_hours_greater_than_8`): one co
 `value = "8"`. A believable corrected shape of the doc's illustrative JSON. The layout
 record is shown as a write, so `background_type` (set by the Software Factory) is left out;
 `apply_to_edit` is sent as `false` because it defaults to `true` on add — leave it at `true` only when
-the layout should show while editing (see the `apply_to_edit` rule in the skill):
+the layout should show while editing (see the `apply_to_edit` rule in the skill). Send it after
+`apply_to_grid`/`apply_to_form`, and leave it out when either is `false`: it is read-only then, the
+write stops at it, and every later property is not applied:
 
 ```json
 {
@@ -104,8 +106,9 @@ the layout should show while editing (see the `apply_to_edit` rule in the skill)
   "value": "COMPLETED"
 }
 ```
-No `conditional_layout_condition_no` in the add — the Software Factory assigns it on commit; read it
-back afterwards. The numeric colour/enum values represent platform enumerations — maintain these through the Software
+No `conditional_layout_condition_no` in the add — the Software Factory assigns it on commit; with
+`stage_and_commit_resources` it comes back in that record's `committed[i].location` (layout and its
+conditions can go in one call, layout first). The numeric colour/enum values represent platform enumerations — maintain these through the Software
 Factory's own named settings rather than hand-editing the integers.
 
 ### `conditional_layout_tag`

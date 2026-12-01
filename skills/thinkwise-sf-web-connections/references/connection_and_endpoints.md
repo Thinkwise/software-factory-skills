@@ -38,11 +38,10 @@ already wired up with this field populated.
 
 **Not yet live-verified through this connector:** which of the above fields the write API treats as
 strictly mandatory at creation vs. safely omittable. Default to setting several fields together in one
-`stage_resource` call, per the tool's own recommended flow ("set the fields you know via properties in
-this call to save a round-trip") — a multi-field drop is a real, confirmed failure mode on some entities
+write (one `stage_resource` call or one batch record) — a multi-field drop is a real, confirmed failure mode on some entities
 elsewhere in this skill set (see `thinkwise-sf-base`'s hazard note), but it isn't a
 default assumption to apply pre-emptively here without having actually observed it on `web_connection`.
-Re-read the `fields` block after the combined call to confirm every property landed; only fall back to
+Re-read the `fields` block (after a batch: `execute_odata_query`) to confirm every property landed; only fall back to
 one-field-at-a-time isolation if a drop is actually observed on this entity.
 
 ## 2 · Authentication types

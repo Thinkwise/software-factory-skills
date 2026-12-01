@@ -159,6 +159,12 @@ For the full per-entity field reference and the domain-element matching contract
 8. Only if coordinates come from an external service rather than user input or plain columns: build
    the web-connection/process-flow/control-procedure pipeline — see "External-API pattern" below.
 
+**(Indicium · single-domain) Steps 2–5 fit one `stage_and_commit_resources` call:** `dom` + its
+elements → the `col`s → `map` → `map_base_layer`/`map_overlay` rows → the `map_data_mapping_overview`
+edits (the candidates exist as soon as the `map` commits). The CoordSets column's control procedure
+follows `thinkwise-sf-control-procedures`. General rules: `thinkwise-sf-base` "Bulk writes:
+`stage_and_commit_resources`".
+
 ## Drawable shapes and per-variant overrides
 
 A map can let users draw points, lines and polygons back into the model, and each table variant can
@@ -214,7 +220,8 @@ The delete tasks leave the object's `transl_object` rows behind — delete those
   the drawn shape's JSON — don't conflate visual size with the meters value.
 - **No built-in shape area/length calculation** — compute from `CoordSets` yourself if needed; watch
   the relevant Community idea for platform support.
-- **A `marker` row's color/width/opacity fields are hidden and nulled by the platform itself** — style
+- **A `marker` row's color/width/opacity fields are hidden by the platform itself** (colors nulled;
+  `border_width` 3, `fill_opacity` 20, `border_opacity` 100 kept as defaults) — style
   a marker via its domain element's `icon` instead, not via `map_data_mapping`'s color fields. See the
   marker exception under the `map_data_mapping` field reference above.
 - **`Lon`/`Lat` transposed in a CoordSets expression produces no error, just a silently wrong pin
@@ -224,8 +231,8 @@ The delete tasks leave the object's `transl_object` rows behind — delete those
 
 - `map.data_mapping_col_id`'s domain element IDs must exactly match the `map_data_mapping_id`s
   created for that `dom_id` — a mismatch silently leaves rows unstyled, it does not error.
-- For `marker` rows, don't set `border_color`/`fill_color`/etc. at all — the platform hides and nulls
-  them; set the domain element's `icon` instead. Decode/encode `border_color`/`fill_color` as
+- For `marker` rows, don't set `border_color`/`fill_color`/etc. at all — the platform hides them (colors
+  nulled, width/opacities left at their defaults); set the domain element's `icon` instead. Decode/encode `border_color`/`fill_color` as
   signed-32-bit ARGB using the ⟨alpha, red, green, blue⟩ formula above only for the other four
   geometric types.
 - `map_data_mapping` rows are not added: edit the pre-listed candidate per element in

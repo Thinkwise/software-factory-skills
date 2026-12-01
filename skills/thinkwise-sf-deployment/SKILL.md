@@ -98,6 +98,17 @@ For the separate-jobs recipe, how to bind the validate and generate-code tasks, 
 definition before generating and deploying code; otherwise procedure signatures and the GUI disagree at
 runtime ("expects parameter '@x', which was not supplied").
 
+### SF 2026.3+ (per the 2026.3 release notes; not yet verified live)
+
+- The runtime configuration's **"Allow delegated access"** setting (person-managed) gates whether an
+  agent may deploy, execute, run unit/smoke tests or connect; IAM sync only goes to a target IAM with
+  that setting on. If a job is refused, ask a person to enable it — don't look for a workaround.
+- Synchronizing to IAM / storage and creating a deployment package are blocked until a person has run
+  "Approve agent code" (see `thinkwise-sf-control-procedures`).
+- "Execute all"/"Execute selected" are renamed "Deploy all"/"Deploy selected", and "Generate and
+  deploy" is new — match tasks by **task name**, not label. A pre-2026.3 SF still shows the old labels
+  (e.g. `prog_object_code.task_add_job_to_execute_prog_object_code` = "Execute selected").
+
 ## Ask, don't default
 
 `error_handling`/`generate_definition_error_handling`, `debug`, and every stage-toggle in the
@@ -184,6 +195,12 @@ For a standalone validation job, the equivalent is `task_abort_definition_valida
 `task_cancel_job` (bound to `definition_generation_overview`, mandatory `job_id`) cancels a running
 job after its current step finishes — not an instant kill. The same task exists bound to
 `definition_validation_overview` for a standalone validation job.
+
+**A hung job keeps the generation lock.** When a code-generation task (`task_generate_code_grp`,
+`task_add_job_to_generate_object_code`) answers `lock_waiting_for_job`, look in
+`definition_generation_overview` for an `executing` job on the branch whose `progress` no longer
+moves. Ask the user to abort it in the Software Factory (cancel only stops after the current step,
+which a hung step never finishes), then retry. Never use the branch's Reset lock for it.
 
 ## Data migration mapping
 

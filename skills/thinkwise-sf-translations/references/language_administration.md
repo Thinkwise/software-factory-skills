@@ -48,7 +48,8 @@ some creation tasks expose this as a parameter (`tab`'s own `task_create_tab_var
 `generate_transl_object: Edm.Boolean`). Not every type appears at add time, though — reported on SF
 2026.2: a new table variant (281) and a new group/tab label (33, created by setting
 `form_next_grp_label`, `grid_next_grp_label` or `next_tab_label`) get their `transl_object` only when
-the definition is generated. For those, generate the definition, run `task_generate_transl_objects`,
+the definition is generated (a `task_parmtr`'s group label is the exception: its 33 row appeared on
+add). For those, generate the definition, run `task_generate_transl_objects`,
 then fill the new `[bracketed]` placeholders rather than looking for them right after the add. For
 anything created without going through such a task (most commonly dynamic-model objects), call the relevant
 `task_generate_transl_objects` variant afterward — it exists both as a generic bound task on
@@ -99,7 +100,7 @@ disapprove without leaving a reason. Treat `approval_status` as the gate for whe
 translations is safe to consider final, especially before a merge — editing any text field of a
 previously-approved `transl_object_transl` row resets it to `not_yet_approved` (`0`) in the same write,
 so when correcting a translation you intend to keep approved, set `approval_status = 1` in that same
-write. A stale "approved" count is a real risk signal, not just paperwork.
+write, **after** the text fields (sent before them it is reset to `0` without an error). A stale "approved" count is a real risk signal, not just paperwork.
 
 **Fallback language.** Referenced in platform documentation (used when a user's own language has no
 translations in a given application) but its storage location is unknown — it is not a field on

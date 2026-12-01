@@ -38,10 +38,12 @@ shape, and fall back to the normal per-object flow if it doesn't.
   the label-reuse rule under "Form & grid groups" below.
 - **Never name a column or domain after a SQL reserved/keyword-adjacent word** — `level`, `year`,
   `order`, `group`, `date`, `time`, `table`, `view`, `index`, `key`, `value`, `user`, `values`,
-  `check`, `default`, `integer`, `url` — even when the target RDBMS happens to tolerate it unquoted.
+  `check`, `default`, `integer`, `url`, `release` — even when the target RDBMS happens to tolerate it unquoted.
   The same applies to tables, task parameters, subroutines, and indexes. The Software Factory checks
-  only domain names against the platform's keyword list (`prog_lang_key_word`, warning
-  `val_dom_reserved_keyword`), and on PostgreSQL that list is empty — so check every name against the
+  domain, table and column names against the platform's keyword list (`prog_lang_key_word`; warnings
+  `val_dom_reserved_keyword`, `val_tab_reserved_keyword`, `val_col_reserved_keyword`), but only at
+  validation, after the object exists, and on PostgreSQL that list is empty. The SQL Server list also
+  holds future reserved words such as `release` — so check every name against the
   reserved words of both SQL Server and PostgreSQL yourself, also on a single-platform branch, so the
   model can move platforms. These names get
   woven directly into generated SQL identifiers, and hitting one live (both `level` as a column and
@@ -114,8 +116,10 @@ Set `tab.icon_id` to a suitable icon from the repository as part of creating the
 table's own icon wherever it's shown (menu item, document, tree/detail navigation), not a cosmetic
 extra to skip. Follow `thinkwise-sf-icons` for how to search/reuse the repository and
 what to do if nothing fits (ask the user, don't guess or leave it blank). The icon name alone fails the
-look-up (`lookup_not_found`, the display is `title.ext`): query `icon?$select=icon_id,icon_title` and send
-the numeric `icon_id` with `value_kind: "data"`. A view used as a business work
+look-up (`lookup_not_found`, the display is `title.ext`): query
+`icon?$filter=model_id eq '<model>' and branch_id eq '<branch>'&$select=icon_id,icon_title` and send the
+numeric `icon_id` with `value_kind: "data"`. Icons are per model — an `icon_id` from another model
+answers `403 staging_request_failed`, and a model may hold only a handful (see `thinkwise-sf-icons`). A view used as a business work
 queue should get the work concept (e.g. "orders to release" → order/check), not a generic table/view
 icon — see that skill's subject-icon guidance.
 
@@ -151,7 +155,7 @@ relevant platform.
 - **A column's default value must match its data type and, if backed by a domain with elements, be a
   valid element's `db_value` (not its `elemnt_id`), or within the domain's min/max range for a ranged
   domain.** This is checked by a
-  Software Factory validation, not enforced at write time — `stage_resource`/`patch_resource` will
+  Software Factory validation, not enforced at write time — a write will
   commit a default value that's the wrong type or out of range without complaint, and it only surfaces
   later as a validation error. Double-check a newly-set default against its column's actual domain/type
   before considering the column done, including for a data-migration script's own column defaults.
@@ -276,10 +280,11 @@ A wrong direction is accepted at write time with no error, surfacing later as th
 *"foreign key reference with integrity does not contain the full primary key of the source table"* —
 which always means the two are swapped.
 
-**Creating one (Indicium MCP):** stage a `ref` add under `branch`; send `source_tab_id`, then
-`target_tab_id` (`ref_id` is derived from them plus `ref_add` and is read-only), commit, then add one
-`ref_col` per join column under that `ref`. `ref.order_no` is hidden on add and reads back 0 — set it
-in a later edit. The alternative is the bound task `task_create_ref`, bound to `ref` (not to `branch`),
+**Creating one (Indicium MCP):** in one `stage_and_commit_resources` call, add the `ref` under `branch`
+(`source_tab_id`, then `target_tab_id`), one `ref_col` per join column under it, then any `ref` edit.
+`ref_id` is derived and read-only — `ref_<source>_<target>[_<ref_add>]`; use that as the children's
+parent key. Read `ref.order_no` back: it has come back both auto-assigned (10, 20, …) and 0 (also with
+`show_detail` = true). If 0, set it in an edit — it is hidden, not editable, while `show_detail` = false. The alternative is the bound task `task_create_ref`, bound to `ref` (not to `branch`),
 which takes the same tables plus `source_col_id_n`/`target_col_id_n`/`new_col_n` parameters.
 
 **Self-referencing FKs can't cascade on SQL Server**: set `on_delete`/`on_update` to `no_action` and
@@ -379,7 +384,7 @@ Thinkwise's Software Factory has no separate "unique constraint" — uniqueness 
 - **Prefer a unique index over a code-level "no duplicates" check** for: consistent translated error messages from the platform (vs. raw SQL Server constraint text), and the ability to filter out NULLs so optional-but-must-be-unique-when-present columns behave correctly.
 - **Regenerate and execute after adding one** — a unique index has no effect until the source is generated and executed against the database (a common cause of "it still lets me create duplicates").
 - **Set `include_in_copy = false` on every unique-index column that is not a primary-key or foreign-key column** — otherwise copying a record copies the unique value and the copy breaks the index. The same goes for a look-up display column made unique this way.
-- **Scripting indexes:** `indx_id` is unique per branch, not per table, so include the table name in it. An index without columns is accepted, so verify each index has its `indx_col` rows; `indx_col` refuses a column of another table (403). A filtered/partial index keeps its condition in `indx_where_clause`. Don't hand-create `fk_<ref_id>` indexes on a model whose template generates them in a control procedure (e.g. `pg_create_indexes`).
+- **Scripting indexes:** add `indx` under `tab` and its `indx_col` rows under it, in one batch. `indx_id` is unique per branch, not per table, so include the table name in it. An index without columns is accepted, so verify each index has its `indx_col` rows; `indx_col` refuses a column of another table (403). A filtered/partial index keeps its condition in `indx_where_clause`. Don't hand-create `fk_<ref_id>` indexes on a model whose template generates them in a control procedure (e.g. `pg_create_indexes`).
 
 ## When to add a (non-unique) index
 Indexes are the biggest single performance lever, and every one of them slows each insert, update, and delete and uses storage. This section is the canonical index guidance; other skills point here.

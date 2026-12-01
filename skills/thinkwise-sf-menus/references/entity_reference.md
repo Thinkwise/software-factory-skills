@@ -12,7 +12,7 @@ menu without groups (verified on SF 2026.2), but is reported to lock once the me
 `show_open_documents`, and `icon_id` (a suitable icon per `thinkwise-sf-icons` — broad
 and stable, representing the whole application/module the menu covers, not one frequently-used screen)
 as wanted. `menu_platform` comes back `readonly` at create with a default that differs by model and
-version (`8` = `universal` in one model, `1` in another) — read it back rather than assume a value; you
+version (`8` = `universal`, `1` and `9` seen in other models) — read it back rather than assume a value; you
 may not be able to set it in the create call, and universal is the only actively-maintained target anyway (see "New menu, or the existing one?"
 above), so don't treat a readonly `menu_platform` as an error. Staging the `menu` as a dependent
 record of `branch` (`parent_entity_set: "branch"`, `parent_key: {model_id, branch_id}`) works if a
@@ -25,7 +25,7 @@ structure, a good starting point for a new platform variant of one you already h
 
 | Entity | Create | Mandatory params | Then edit directly |
 |---|---|---|---|
-| `list_bar_grp` | `task_create_list_bar_grp`, bound to `list_bar_tree` | `list_bar_grp_id` (optional `icon_id`) | `list_bar_grp_description`, `order_no` |
+| `list_bar_grp` | add under `menu` (fits the menu's batch; verified 2026-11-30) — or `task_create_list_bar_grp`, bound to `list_bar_tree` | `list_bar_grp_id` (optional `icon_id`) | `list_bar_grp_description`, `order_no` |
 | `tile_grp` | `task_create_tile_grp`, bound to `tile_tree` (sets no description or order — edit both afterwards) | `tile_grp_id` | `tile_grp_description`, `order_no`, `icon_id` |
 | `module_grp` | *(no bound task — plain add)* | — | all fields, including `grp_module_grp_id` for nesting, and `icon_id` |
 
@@ -93,16 +93,12 @@ refused with `field_not_editable` and stops the rest of the write. Likewise send
 `tab_id` — setting the table clears the variant. Tile badges have no entity or field in the write API;
 configure them in the Software Factory itself.
 
-**Also confirmed live** — another instance of the general "a multi-field write can silently drop one
-field" behavior in `thinkwise-sf-data-model`'s quirks section: `list_bar_item_description`
-(and the same thing separately confirmed on `list_bar_grp_description`) can silently revert to `null`
-after a *later, otherwise-successful* patch in the same staging session (e.g. right after setting
-`list_bar_item_id`/`task_id`) — re-check the description field's value in the response after any
-subsequent patch and re-set it if it reverted, rather than assuming a single earlier patch call
-permanently stuck. **Re-tested and fixed**: setting the description *last* — after
-`list_bar_item_id`/`tab_id` (or `list_bar_grp_id`, for a group) — in one combined `stage_resource` call
-avoided the drop entirely; the description held correctly with no follow-up patch needed. Order the
-properties this way rather than defaulting to a separate corrective patch.
+**Seen in older stage → patch sessions** (not reproduced on a `stage_and_commit_resources` add):
+`list_bar_item_description` (and `list_bar_grp_description`) reverted to `null` after a *later,
+otherwise-successful* patch in the same staging session (e.g. right after setting
+`list_bar_item_id`/`task_id`) — see the general "a multi-field write can silently drop one field"
+quirk in `thinkwise-sf-data-model`. Send the description *last* in the record — after
+`list_bar_item_id`/`tab_id` (or `list_bar_grp_id`, for a group) — and read it back.
 
 There is no rename task for `list_bar_item`/`tile` — that's fine, because the generated key isn't
 shown to end users; only `list_bar_item_description`/`tile_description` is. **Also verified live**:

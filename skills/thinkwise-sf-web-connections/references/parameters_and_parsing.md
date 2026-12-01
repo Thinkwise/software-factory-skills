@@ -15,15 +15,15 @@ form field value, or body template. Renaming (`task_rename_web_connection_parmtr
 create it. Add a `web_connection_endpoint_parmtr` with the full key including
 `web_connection_endpoint_parmtr_id` (matching the token name), and set
 `endpoint_parmtr_value_pre_processing` as a number from the table below (`auto` 0 … `none` 9). The add
-route differs by domain layout:
+route:
 
-- **(Indicium · split-domain)** add it under the `web_connection_endpoint` through the variant entity
-  set `web_connection_endpoint_parmtr.gui_modeler_web_connection_endpoint_parmtr`.
-- **(Indicium · single-domain)** an add under the endpoint answers `detail_nav_not_found`; add it
-  **flat** on `web_connection_endpoint_parmtr` with the full key instead.
-
-If one route is refused, try the other. `web_connection_endpoint_output_parmtr` behaves the same on a
-single-domain instance: add it flat with the full key.
+- **(Indicium MCP)** add it under the `web_connection_endpoint` through the variant entity set
+  `web_connection_endpoint_parmtr.gui_modeler_web_connection_endpoint_parmtr` (output parameters:
+  `web_connection_endpoint_output_parmtr.gui_modeler_web_connection_endpoint_output`) — the parameter
+  route verified on both domain layouts, the output route on single-domain.
+- **(Indicium · single-domain)** a plain `web_connection_endpoint_parmtr` add under the endpoint answers
+  `detail_nav_not_found`; a **flat** add with the full key is the alternative (same for
+  `web_connection_endpoint_output_parmtr`).
 
 - `default_value` — constant fallback if the process flow doesn't supply one.
 - `*_pre_processing` — how the raw value is escaped/encoded before substitution:
