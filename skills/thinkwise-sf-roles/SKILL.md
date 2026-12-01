@@ -32,7 +32,9 @@ Deleting the role deletes its rights, but not its `transl_object` row — delete
 
 SF keeps one overview row per role and object as soon as both exist. **A right is an edit of that row,
 by its full key; the edit creates the rights record.** Never add or delete these rows (the entity sets
-allow update only). Prefer plain edits over the `task_*_set_rights` wizards (e.g.
+allow update only). This works on a normal role (the edit creates e.g. the `role_tab` row). A super-user
+role's overview rows answered `403` on edit (cause not confirmed) — it already holds every right, so
+there is nothing to grant there. Prefer plain edits over the `task_*_set_rights` wizards (e.g.
 `task_role_tab_prefilter_set_rights`): those are multi-row tasks with `next_action`/`input_set`
 parameters.
 

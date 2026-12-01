@@ -32,7 +32,8 @@ Confirmed against real production references in a live model (`ref_company_dev_e
 
 **When a table ends up with more than one detail tab** (multiple references showing `show_detail =
 true` against the same parent), give each a distinct order number — two detail tabs left at the same
-position is flagged by a Software Factory validation and produces an ambiguous tab order in the UI. `ref.order_no` is hidden when the `ref` is added and reads back 0, so set it in an edit right after.
+position is flagged by a Software Factory validation and produces an ambiguous tab order in the UI. `ref.order_no` is hidden when the `ref` is added and can read back 0 (it has also come back auto-assigned
+10, 20, …), so read it back and, if 0, set it in an edit right after — possible only while `show_detail` = true.
 
 **If direction is ever in doubt**, a wrong direction is accepted at write time with no error. It
 surfaces later as a validation resembling *"foreign key reference with integrity does not contain the

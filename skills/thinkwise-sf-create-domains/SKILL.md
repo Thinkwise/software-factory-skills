@@ -31,7 +31,7 @@ This skill is for the legacy, unofficial **sf-mcp-server** connector: direct ODa
 | `create_entity` on `dom` with `model_id`/`branch_id` in the data | add `dom` **under its parent `branch`** (parent key `model_id`, `branch_id`) |
 | `create_entity` on `elemnt` with `dom_id` in the data | add `elemnt` **under its parent `dom`** |
 | `prog_lang_id` on `dom` | not sent — refused as `unknown_property` on SF 2026.2 (`dom` carries `rdbms_type`, set by the branch) |
-| one call per record | stage → patch → commit per record, under `thinkwise-sf-base`'s write rules |
+| one call per record | one `stage_and_commit_resources` call for a dom and its elements, dom first (`thinkwise-sf-base`'s "Bulk writes") |
 
 Field names (`dttp_id`, `length`, `prec`, `dom_description`, `control_id`, `elemnt_id`, `db_value`,
 `order_no`, `available`) and the `control_id`-after-`dttp_id` order carry over to both.
@@ -203,8 +203,9 @@ validation reports `val_file_extension_whitelist_empty`.
 
 ## 6. Batching & workflow `(legacy sf-mcp-server)`
 
-On an Indicium MCP connector these rules don't apply — follow `thinkwise-sf-base`'s write rules
-(staging several self-contained records per message, re-reading each before its commit).
+On an Indicium MCP connector these rules don't apply — add each dom and its elements in one
+`stage_and_commit_resources` call, dom first, per `thinkwise-sf-base`'s "Bulk writes:
+`stage_and_commit_resources`".
 
 - Make ~**10 `create_entity` calls in parallel** in one turn (independent calls). Many more than ~10
   at once makes error diagnosis harder.

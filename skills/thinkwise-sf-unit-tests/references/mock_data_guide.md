@@ -7,22 +7,17 @@ not a platform limitation.
 If you hit a 403 or a field stuck in `hidden`/`readonly` state that this guide says should be editable,
 suspect a missing grant first (see "Permissions" at the end) before falling back to a manual step.
 
-**Before starting this recipe on a brand-new test with no existing `data_set` link**: linking a data set
-to a unit test that doesn't have one yet is permission-gated, same as every other write in this guide —
-it is **not** a separate structural dead end. Stage an empty add on `unit_test_data_set` first and check
-whether `model_id`/`branch_id` come back `hidden` (missing grant, see "Permissions" below) or `editable`.
-If editable, patch all four key fields (`model_id`, `branch_id`, `unit_test_id`, `data_set_id`) together
-in one call to commit cleanly once the grant is in place. Patching only
-`unit_test_id`/`data_set_id` while `model_id`/`branch_id` are still unset 403s regardless of which
-property is patched first, which looks like a deeper bug but is just the same missing-context symptom.
-**Adding it as a dependent record under either `unit_test` or `data_set` is a separate, still-broken
-path** (a detail-navigation-not-found error) unaffected by permissions — the relationship is exposed
-under a qualified/compound target name the connector's own parent-detection can't resolve; don't retry
-that route. If the grant genuinely can't be obtained, fall back to `preparation_query`/`assertion_query`
-with plain SQL instead (see `entity_reference.md`'s `unit_test` field table), remembering to wrap any
-identity-column inserts in `SET IDENTITY_INSERT <table> ON`/`OFF`. This pipeline remains the right choice
-once a data set is successfully linked, or when cloning via `task_import_unit_test_data_set` onto a test
-that already has the link.
+**Linking a data set to a test**: add the entity-set variant **`unit_test_data_set.mock_data` under
+`unit_test`** (parent key `model_id, branch_id, unit_test_id`), sending `data_set_id`. A plain
+`unit_test_data_set` add under `unit_test` answers `detail_nav_not_found`, even with a `detail_nav`.
+If the grant genuinely can't be obtained, fall back to `preparation_query`/`assertion_query` with plain
+SQL instead (see `entity_reference.md`'s `unit_test` field table), wrapping any identity-column inserts
+in `SET IDENTITY_INSERT <table> ON`/`OFF`.
+
+**(Indicium MCP) Call shape:** plain adds/edits go in `stage_and_commit_resources` calls (general rules:
+`thinkwise-sf-base` "Bulk writes: `stage_and_commit_resources`"); the bound tasks of steps 2–4 stay
+`stage_task` → `commit_resource`. So: one batch (test, its `*_parmtr_overview` rows, `data_set`, link)
+→ the tasks → one batch of `tab_data_col_overview` edits (step 5).
 
 ## Entity map
 
@@ -48,15 +43,20 @@ need this value for every `tab_data_col_overview` key.
 
 ## Step 1 — create the `data_set` header (if it doesn't exist yet)
 
-Try a direct add first:
+Add it in the same batch as the test and the link:
 
 ```
-stage_resource(action=add, entity_set=data_set, properties=[{data_set_id: "..."}])
+stage_and_commit_resources(records=[
+  {action: add, entity_set: unit_test, parent_entity_set: branch, ...},          # the test itself
+  {action: add, entity_set: data_set, properties: [{data_set_id: "..."}, ...]},  # route: see notes below
+  {action: add, entity_set: "unit_test_data_set.mock_data", parent_entity_set: unit_test,
+   parent_key: {model_id, branch_id, unit_test_id}, properties: [{data_set_id: "..."}]}
+])
 ```
 
-- If `model_id`/`branch_id` come back `editable` in the staged fields, just patch them (`model_id` then
-  `branch_id` — patch separately, not always safely combined) and commit. This is a normal top-level
-  insert once permissions allow it.
+- This is a normal top-level insert once permissions allow it. Unsure of the grant? Stage the
+  `data_set` add alone with `stage_resource` first and check whether `model_id`/`branch_id` come back
+  `editable`.
 - If they come back `hidden` and mandatory, the add will 400/422 (`gui_cannotsavemandatory: Model`) no
   matter what you try — that's the field-permission gap, not a missing feature. In that case, use
   `task_copy_data_set` (bound to any *existing* `data_set` row; params `from_data_set_id`/
@@ -134,21 +134,23 @@ model-level default, or null if none) with no value set.
 
 ## Step 5 — set the actual column values
 
-For every column you want a real value for, on every row:
+For every column you want a real value for, on every row — one edit record per column, all rows in
+one call:
 
 ```
-stage_resource(action=edit, entity_set="tab_data_col_overview",
-  key={model_id, branch_id, data_set_id, tab_id, row_id, col_id, rdbms_type},
-  properties=[
-    {property: "type_of_data_value", value: "0", value_kind: "data"},
-    {property: "value", value: "<literal>"}
-  ])
-→ commit_resource
+stage_and_commit_resources(records=[
+  {action: edit, entity_set: "tab_data_col_overview",
+   key: {model_id, branch_id, data_set_id, tab_id, row_id, col_id, rdbms_type},
+   properties: [
+     {property: "type_of_data_value", value: "0", value_kind: "data"},
+     {property: "value", value: "<literal>"}
+   ]},
+  ...
+])
 ```
 
-Both properties can be set together safely in one `stage_resource`/`patch_resource` call — verify via
-the returned `fields` echo, but the general "last-property-drop" quirk documented elsewhere in this
-connector family did not reproduce here.
+Both properties can be set together safely in one record (`type_of_data_value` first); read a few
+values back with `execute_odata_query` afterwards, since a batch reply echoes no field values.
 
 Critical details:
 
@@ -179,7 +181,7 @@ Critical details:
 - **Identity/PK columns default to `fallback_value` (auto-generated) and don't strictly need a value**
   — but see "Always mock identity values explicitly" below for why you almost always want to override
   them anyway. Setting an explicit `constant_value` on an identity column works with no special
-  "identity insert" handling — same `stage_resource(edit)` pattern as any other column.
+  "identity insert" handling — same edit record as any other column.
 
 ## Always mock identity/PK values explicitly
 

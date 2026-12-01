@@ -15,7 +15,8 @@ Loaded on demand from `thinkwise-sf-subroutines`.
 3. **Add `subroutine_parmtr` rows**, one per input/output, each with a real business-specific `dom_id`,
    explicit `order_no`, and `input_parmtr`/`output_parmtr` set — don't rely on either flag's default.
 4. **If `return_value = table`**, add `subroutine_return_col` rows the same way, plus `primary_key`/
-   `mand` where applicable.
+   `mand` where applicable — but don't send `mand` together with `primary_key = true`: `mand` becomes
+   read-only, and the refusal stops a batch.
 5. **Add `subroutine_option` rows** for anything beyond the platform default (see table above).
 6. **Grant role execute rights** — see "Role rights" below. Don't skip this; a subroutine with no
    granted role can still generate and deploy cleanly while being uncallable at runtime for every role
@@ -84,7 +85,7 @@ cleanly says nothing about who can call it at runtime.
   find the existing row for the target role/subroutine and flip `granted` to `true`, by a direct edit
   or the bound task `task_role_subroutine_set_rights` (Assign rights).
 - **A super-user role is granted automatically** (`super_user = true`, `rights_icon` 1) — grant only
-  the other roles that call the subroutine.
+  the other roles that call the subroutine; an edit of a super-user role's row answers 403.
 - The `subroutine` entity's bound task `task_from_subroutine_to_subroutine_via_tab_modeler` (labelled
   "Go to Model rights") opens the same screen in the Software Factory UI.
 - For the general rights mechanics (resending an unchanged value, what read access grants), see

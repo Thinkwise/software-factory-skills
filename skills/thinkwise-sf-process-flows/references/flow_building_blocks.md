@@ -61,7 +61,7 @@ and setting `task_id` on an `execute_task` action equally renames it to `execute
 discarding whatever id had been set moments before. The same happens on an **add**: setting type and
 target makes the Software Factory rewrite the id to `<type>_<target>` (verified on SF 2026.2: `zz_exec`
 became `execute_task_zz_probe_task`). **Order `process_action_id` last among the properties you set** — after `process_action_type` and
-`tab_id`/`task_id` — and this is fixable in **one** combined `stage_resource`/`patch_resource` call, not
+`tab_id`/`task_id` — and this is fixable in **one** combined write (one `stage_resource`/`patch_resource` call or one batch record), not
 several: staging a fresh `execute_task` action with `process_action_type`, `task_id`,
 `process_action_id`, `process_action_description` and further fields in one call, in that order,
 commits with every field intact. Re-check the returned `fields` block on that one call
@@ -95,7 +95,7 @@ Mandatory: `model_id`, `branch_id`, `process_flow_id`, `process_step_id`, `last_
 - `last_process_action_successful` enum: `not_successful` = 0, `successful` = 1, `always` = 2 — this
   is the green/red/blue branch condition from the designer canvas.
 - On steps leaving `start` or a `decision`, `last_process_action_successful` is read-only (fixed at
-  `always`) — omit it from the write instead of setting it.
+  `always`) — omit it from the write instead of setting it; in a batch, sending it stops the batch.
 - `order_no` is **not** mandatory (defaults to the highest existing `order_no` + 10); `abs_order_no` is read-only and auto-computed
   — don't try to set it.
 - A single action can have several outgoing `process_step` rows; per §"Branching and loops" below,

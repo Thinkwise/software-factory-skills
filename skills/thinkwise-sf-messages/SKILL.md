@@ -49,8 +49,10 @@ Business logic / process flow / database error
 | `audio_file` *(read-only)* | `audio_file_id` | Uploaded `.wav`/`.mp3` assets — uploaded elsewhere (Software Factory file/theme management), only referenced here |
 
 `msg` and `msg_option` are both writable (`allow_add/update/delete = true`) with no creation-order
-gate. Add a `msg` under its `branch` (`parent_entity_set` `branch`) — a bare add is refused. Stage a
-`msg_option` the same way, under its `msg`, if its bare add is refused.
+gate. Add a `msg` under its `branch` (`parent_entity_set` `branch`) — a bare add is refused — and each
+`msg_option` under its `msg`. Send `msg` → `msg_option`s → the edit of the `msg`'s auto-created
+translation row in **one `stage_and_commit_resources` call** (rules: `thinkwise-sf-base`, "Bulk
+writes: `stage_and_commit_resources`").
 
 ### `msg` fields
 
@@ -85,8 +87,8 @@ options (`response_type = true`) get status codes `0`, `1`, `2`, … in ascendin
 
 **You don't set the status code — the Software Factory derives it from `response_type`.** Verified
 through the write API on SF 2026.2: `msg_option_status_code` is read-only; `response_type = true` gives
-`0`, `false` gives `-1`; further options of the same kind are reported to get `1`, `2`, … / `-2`, … in
-add order. Sending the status code fails with `field_not_editable` and stops the rest of the write (see
+`0`, `false` gives `-1`; further options of the same kind get `1`, `2`, … / `-2`, … in add order
+(verified: `0`, `-1`, `1`, `-2` for four options in add order). Sending the status code fails with `field_not_editable` and stops the rest of the write (see
 `thinkwise-sf-base`). So control the numbering through `response_type` and the order you add the options
 in — a process flow branching on the numeric status code (see "Wiring into a process flow" below)
 depends on it being predictable; read the codes back after the add.
@@ -142,7 +144,7 @@ respect shared workspaces/accessibility.
 
 Applies `thinkwise-sf-base`'s "Confirm-before-mutate" convention (see its Shared
 conventions section) to a message — don't restate that rule, apply it. Before the first
-`stage_resource`/`stage_task` call that creates a `msg`, `msg_option`, or translation row, present the
+write that creates a `msg`, `msg_option`, or translation row, present the
 user with:
 
 - The proposed **severity**, **location**, and **abort behavior** — the decision step 1's table below
@@ -221,8 +223,7 @@ read `references/practical_examples.md`.
 
 ## Pre-flight checklist
 
-- `msg` added under `branch` (`msg_option` under `msg` if a bare add is refused); `audio_file` read-only; no creation-order
-  gate.
+- `msg` added under `branch`, `msg_option` under `msg`, in one batch call; `audio_file` read-only.
 - `msg.msg_location_id` holds the literal strings `popup`/`panel`/`suppress`/`debug` — don't look for a
   numeric code there; `severity` *is* a numeric byte enum (`error`=0/`warning`=1/`information`=2).
 - Don't confuse `msg.severity` with the SQL Server *database* severity levels (9/16) that

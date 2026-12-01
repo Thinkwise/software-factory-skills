@@ -129,8 +129,8 @@ live: skip the task entirely and create `cube` with a plain add — set `model_i
 (`detail_ref_branch_cube`, verified through the write API on SF 2026.2). `cube_id` is the id of the
 source table or view — one cube per table; any other id is refused on staging (403
 `staging_request_failed`).
-Deleting the cube deletes its fields and views, but not their `transl_object` rows (types 24/25/26) —
-delete those too (see `thinkwise-sf-translations`).
+Deleting the cube deletes its fields and views, but not their `transl_object` rows (types 25/26; no
+type-24 row was created on SF 2026.2) — delete those too (see `thinkwise-sf-translations`).
 This forgoes the task's auto-generated field proposal, so expect to build `cube_field` rows
 individually afterward (see below) — extra work for a wide table, but the only path that reliably
 works.
@@ -193,7 +193,8 @@ via `cube_field_query`, and cube-view creation and settings), read
 ## Field placement in a view — `cube_view_field`
 
 Each field in a view is placed into an **area**: filter, category (rows), series (columns), or value.
-`cube_area` must be set **after** `order_no` in the same write, or it is dropped.
+Send `cube_area` **after** `order_no` in the same write — earlier stage → patch writes dropped it
+otherwise (a batch add held either way; keep the order).
 
 For the full placement reference (every area and its cardinality guidance, sorting and totals,
 `cube_view_field_filter` including its use on category-row fields, constant lines, chart legend
@@ -256,7 +257,10 @@ users change, the known Software Factory modeling friction around cubes, and a f
 9. Add `cube_view_field` rows placing each relevant `cube_field` into `cube_area_filter`/
    `cube_area_category_row`/`cube_area_series_column`/`cube_area_value` — add each under its
    `cube_view` with `detail_nav = detail_ref_cube_view_cube_view_field` (the parent has several
-   detail navigations to it), and patch `cube_area` directly rather than via the drag-drop task.
+   detail navigations to it), and set `cube_area` directly rather than via the drag-drop task.
+   Send the cube build in **one `stage_and_commit_resources` call**: `cube` → `cube_field`s →
+   `cube_view`s → `cube_view_field`s → the `cube` edit of `default_cube_view_id` (rules:
+   `thinkwise-sf-base`, "Bulk writes: `stage_and_commit_resources`").
 10. Configure `cube_view_field_filter` defaults, `sort_order`/`sort_by_cube_field_id`,
     `show_top_x`/`show_other`, and `expand` per field.
 11. Configure `cube_view` totals (`show_*_total`, `total_position`), `drill_down_grid`, and

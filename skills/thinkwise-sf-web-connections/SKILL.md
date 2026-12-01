@@ -33,6 +33,10 @@ both; otherwise find them with `search_domain_capabilities`. The work has two ha
 > `endpoint_path`, `type_of_body`, `endpoint_body`, etc. Building a web connection from scratch is fully
 > possible through the write API; it does not require the Software Factory's own UI.
 
+**SF 2026.3+ (per the 2026.3 release notes; not yet verified live):** changing OAuth/web connections is
+person-only — an agent may be refused, and the Software Factory answers with a message explaining why;
+hand that step to a person. (On a pre-2026.3 SF the 2026-11-30 test could still create them.)
+
 ## Entity map
 
 ```
@@ -103,6 +107,11 @@ the design, not implementation mechanics.
 6. Wire into a process flow: a `web_connection`-type `process_action`, then the input/output binding
    rows — see `thinkwise-sf-process-flows`
 7. Optional: runtime-configuration / IAM per-application overrides, encrypted credential storage
+
+**(Indicium MCP)** Steps 1 and 3–6 fit one `stage_and_commit_resources` call, parents first: connection
+→ endpoint → its parameters → headers/query strings → the `process_action` → edits of its pre-seeded
+`process_action_modeler_*` rows (`web_connection_id` before `web_connection_endpoint_id`). General
+rules: `thinkwise-sf-base` "Bulk writes: `stage_and_commit_resources`".
 
 ## 1–3 · Connection, authentication, and endpoints
 

@@ -42,7 +42,8 @@ skipped step, when the user doesn't want to link a base model just for icons).
   overviews, …): always `$select` the fields you need. Filter by `icon_title` (the plain
   material name, e.g. `calendar_month`, `work`, `groups`, `category`).
 - Setting an `*_icon_id` field to a bare integer id needs `value_kind: "data"` on the patch — the
-  `icon.icon_look_up` lookup "has no key to select by" and rejects the number otherwise.
+  `icon.icon_look_up` lookup "has no key to select by" and rejects the number otherwise. It also
+  resolves by `icon_display` (`<icon_title>.<ext>`) instead of the integer.
 
 ### Bound tasks on `icon`
 
@@ -117,12 +118,12 @@ repository.
 | `elemnt` | `icon_id` | `icon`/`icon_data` | A single domain element's (enum value's) icon — renders when the owning `dom.control_id` is set to an icon-based control (an image/icon combo or radio-style presentation), not for a plain text/combo domain. |
 | `cube_view_field_conditional_layout` | `image_id` (confirmed FK into `icon.icon_look_up`, same repository, just named "image") | `image`/`image_data` | An icon-based conditional layout — showing an icon instead of/alongside color for a computed condition. See `thinkwise-sf-conditional-layouts` and `thinkwise-sf-cubes`. |
 | `screen_component` | `tab_page_icon_id` | `tab_page_icon`/`tab_page_icon_data` | A custom screen component's tab-page icon (multi-page custom components). `screen_component_type_icon`/`_data` also exists but is the component *type's* own icon, not settable per instance. |
-| `col` | `form_next_grp_icon_id`, `next_tab_icon_id` | matching `form_next_grp_icon`/`_data`, `next_tab_icon`/`_data` | A column's "jump to related form group" / "jump to related tab" navigation icons. |
-| `report_parmtr` | same two `_id` fields | same local pairs | Same navigation-icon pattern, on a report parameter. |
-| `task_parmtr` | same two `_id` fields | same local pairs | Same navigation-icon pattern, on a task parameter. |
-| `tab_variant_form_overview` | same two `_id` fields | same local pairs | Per-variant override of a table column's navigation icons. |
-| `report_variant_form_overview` | same two `_id` fields | same local pairs | Per-variant override of a report parameter's navigation icons. |
-| `task_variant_form_overview` | same two `_id` fields | same local pairs | Per-variant override of a task parameter's navigation icons. |
+| `col` | `form_next_grp_icon_id`, `next_tab_icon_id` | matching `form_next_grp_icon`/`_data`, `next_tab_icon`/`_data` | The form **group label** icon (`form_next_grp_icon_id`, on the column that starts a group with `form_field_in_next_grp = true`) and the form **section label** icon (`next_tab_icon_id`, on the column that starts a section with `field_on_next_tab = true`). Not navigation links. |
+| `report_parmtr` | same two `_id` fields | same local pairs | Same group/section label icons, on a report parameter's form. |
+| `task_parmtr` | same two `_id` fields | same local pairs | Same group/section label icons, on a task parameter's form. |
+| `tab_variant_form_overview` | same two `_id` fields | same local pairs | Per-variant override of a table column's group/section label icons (inherits the column's value). |
+| `report_variant_form_overview` | same two `_id` fields | same local pairs | Per-variant override of a report parameter's group/section label icons. |
+| `task_variant_form_overview` | same two `_id` fields | same local pairs | Per-variant override of a task parameter's group/section label icons. |
 
 Notably **absent**: `tile` and `list_bar_item` carry no icon field of their own at all — a menu item
 always shows the icon of whatever it points to (`tab`/`report`/`task`, or that object's variant
@@ -170,7 +171,7 @@ that exact object type says otherwise (step 0 below).**
    (b) name a specific existing icon (even an imperfect fit) to use instead. This mirrors
    `thinkwise-sf-maps`'s existing rule for `elemnt.icon` — don't silently pick a
    "close enough" icon or leave the field blank when no confident match exists.
-3. Set the target field to the chosen `icon_id` (repository) via `patch_resource`/`stage_resource` —
+3. Set the target field to the chosen `icon_id` (repository) in the object's own write record —
    prefer the `_id` field over the entity's own local `icon`/`icon_data` upload pair wherever both exist
    (see "Prefer the `_id` repository field" above); use the local pair only on `tab_task`, where it's the
    only option, or when the user explicitly wants a one-off file kept out of the shared repository.
@@ -188,9 +189,10 @@ that exact object type says otherwise (step 0 below).**
    change — even though a left-aligned icon/enum-style presentation is what you actually want. Confirmed
    live: setting `control_id=IMAGE_COMBO` on 4 numeric domains flipped all 4 to `alignment=1`, while
    sibling element-bearing domains in the same model that hadn't had their control_id touched stayed at
-   `alignment=0` (left). Re-read `dom.alignment` right after any `control_id` write on a numeric domain
-   and patch it back to `left` (numeric value `0` — the string key `"left"` is rejected with
-   `invalid_input`) unless the model's own convention for that domain type is actually right-aligned.
+   `alignment=0` (left). Send `alignment` `0` right after `control_id` in the same write record (the
+   string key `"left"` is rejected with `invalid_input`) — the override is not reported, so re-read
+   `dom.alignment` afterwards — unless the model's own convention for that domain type is actually
+   right-aligned.
 
 ## Auditing a model for missing icons
 
@@ -199,10 +201,12 @@ already being built — don't treat every null `*icon_id`/`image_id` as a gap to
 fields in the table above are optional per-row overrides for a feature that many models never turn on,
 so they're null by design, not by omission:
 
-- **Navigation icons** (`col`/`report_parmtr`/`task_parmtr`/`*_variant_form_overview`'s
-  `form_next_grp_icon_id`/`next_tab_icon_id`) only render when that column/parameter actually has the
-  matching jump-to-group/jump-to-tab navigation configured. If no row in the model uses that
-  navigation feature at all, leave these alone.
+- **Group/section label icons** (`col`/`report_parmtr`/`task_parmtr`'s
+  `form_next_grp_icon_id`/`next_tab_icon_id`) matter only on a row that starts a group
+  (`form_field_in_next_grp = true`) or section (`field_on_next_tab = true`); null elsewhere is by
+  design. On a row that does start one, a missing icon is a real gap: the Software Factory flags it
+  (`reachable_group_label_without_icon`, and `variant_group_label_without_icon` per variant). A
+  variant's `tab_variant_form_overview` inherits the column's icon, so set it on `col` once.
 - **`elemnt.icon_id`** only renders when the owning `dom.control_id` is an icon-capable control (see
   the pre-flight checklist below) — a domain element on a plain `COMBO`/text control never displays it.
 - **`screen_component.tab_page_icon_id`** only matters for a multi-page custom screen component — a
@@ -221,8 +225,8 @@ feature sitting at zero usage means there's nothing to iconify, not several fiel
 - Searched the existing `icon`/`icon_grp`/`icon_tag` repository for a matching concept before proposing
   a new upload.
 - Picked the *specific* field for the object at hand from the table above — note several entities have
-  **two** variant-scoped fields (base `*_overview` vs. the plain entity), the two navigation-icon fields
-  (`form_next_grp_icon_id` vs. `next_tab_icon_id`) are visibly different UI hooks, and most objects have
+  **two** variant-scoped fields (base `*_overview` vs. the plain entity), the two form label icons
+  (`form_next_grp_icon_id` for a group vs. `next_tab_icon_id` for a section) are visibly different UI hooks, and most objects have
   **both** a repository `_id` field and a local `icon`/`icon_data` upload pair — used the `_id` field
   unless the object is `tab_task` (upload-only) or the user wants a one-off asset.
 - If no existing icon in the repository fit, asked the user to upload one or name a specific icon,

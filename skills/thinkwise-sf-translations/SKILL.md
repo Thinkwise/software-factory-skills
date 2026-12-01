@@ -119,7 +119,7 @@ directly off a query result.
 | `transl_plural` | string | List/detail tab headers, card list headers — see Plural forms below. |
 | `tooltip_text` | string | Hover hint; basic HTML allowed. |
 | `help_text` | string | Longer-form, feeds Help screens — see Help text below. |
-| `approval_status` | `Edm.Byte` enum: `not_yet_approved`=0, `approved`=1, `disapproved`=2 | Per-language, per-object review state. |
+| `approval_status` | `Edm.Byte` enum: `not_yet_approved`=0, `approved`=1, `disapproved`=2 | Per-language, per-object review state. A text edit without it resets an approved row to 0; `1` holds only when sent after the text fields. |
 | `feedback` | string | Reviewer's note when disapproving. |
 | `insert_user`/`insert_date_time`/`update_user`/`update_date_time` | trace | |
 | `generated_by_control_proc_id` | string | |
@@ -130,9 +130,13 @@ hidden per record, and this varies by the owning object's `type_of_object` rathe
 confirmed live: a `tab` (0) row carries `transl`+`transl_plural`; a `col` (1) row carries
 `transl`+`transl_form`+`transl_grid`+`transl_card_list` (no `transl_plural`); a `task_parmtr` (32) row
 carries only `transl`+`transl_form`; most other types (`dom_elemnt`, `task`, `list_bar`, `menu`,
-`scheduler_view`, …) carry `transl` alone. Fetch the record first and set only the fields it reports
-as editable/mandatory — writing a fixed set of "all five fields" on every object either fails on
-fields the object doesn't have, or silently sets fields the UI never shows.
+`scheduler_view`, …) carry `transl` alone. Set only the fields the type carries — writing a fixed set
+of "all five fields" on every object either fails on fields the object doesn't have, or silently sets
+fields the UI never shows; for a type not listed here, `stage_resource` one row first to read which
+fields it reports editable/mandatory. Sending `transl` alone also fills `transl_form`/`transl_grid`/
+`transl_card_list` where they still hold the placeholder or the old `transl`. Send many rows as edits
+in one `stage_and_commit_resources` call (20+ per call, no per-row fetch; rules in
+`thinkwise-sf-base`, "Bulk writes: `stage_and_commit_resources`").
 
 Bound tasks (all zero-parameter except the one noted): `task_enrichment_auto_transl` ("translate with
 AI" for this one row — drafts from an already-translated language), `task_generate_transl_objects`,
@@ -252,8 +256,8 @@ task, and sweeping for orphaned translation objects), read `references/language_
   each need their own translation. `cube_view` is `type_of_object = 26`.
 - **After renaming or deleting a translatable object, delete its orphaned translation objects** —
   see "Deleting an object" above.
-- **Table variants (281) and group/tab labels (33) get their `transl_object` only at definition
-  generation** (reported on SF 2026.2) — generate, run `task_generate_transl_objects`, then fill the
-  placeholders. Some objects (`tile`, `tab_report`, `indx`, `subroutine`, `tab_task_parmtr`) get no
+- **Table variants (281), group/tab labels (33), and columns or other objects a dynamic model
+  adds (e.g. the trace-fields columns) get their `transl_object` only at definition generation** (reported on SF 2026.2) — generate, run `task_generate_transl_objects`, then fill the
+  placeholders. Exception, verified: a `task_parmtr`'s group label gets its type-33 row on add. Some objects (`tile`, `tab_report`, `indx`, `subroutine`, `tab_task_parmtr`) get no
   translation object at all — see `references/type_of_object_lookup.md`.
 

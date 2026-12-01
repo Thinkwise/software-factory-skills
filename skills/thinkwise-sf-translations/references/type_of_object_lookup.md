@@ -15,7 +15,7 @@ of guessing from the object's own name.
 |---|---|---|---|
 | A table/view's own name (and its plural, same row) | `tab` | 0 | live-confirmed |
 | A column's label | `col` | 1 | live-confirmed; shared across tables with the same `col_id` — see Naming below |
-| A column/`task_parmtr`/`report_parmtr`'s `form_next_grp_label` / `next_tab_label` (group or collapsible-section header) | `tab_label`, **not** the parent's own type | 33 | live-confirmed trap — see below; a new label's row only appears at definition generation (reported on SF 2026.2) |
+| A column/`task_parmtr`/`report_parmtr`'s `form_next_grp_label` / `next_tab_label` (group or collapsible-section header) | `tab_label`, **not** the parent's own type | 33 | live-confirmed trap — see below; a new label's row only appears at definition generation (reported on SF 2026.2), except a `task_parmtr` label's, which appears on add |
 | A domain element (dropdown/enum value label) | `dom_elemnt` | 2 | live-confirmed |
 | A domain input constraint's message (shown when input breaks it) | — (filter on the value) | 977 | live-confirmed; left behind as an orphan when the constraint is deleted |
 | A message's text | — (filter on the value) | 4 | live-confirmed; only `transl` holds text |

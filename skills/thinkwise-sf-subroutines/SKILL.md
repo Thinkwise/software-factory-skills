@@ -76,8 +76,9 @@ contract. A subflow is reusable *process-flow* orchestration (process actions an
 (`allow_add/update/delete = true`) — unlike a Task (which needs `task` → `tab_task` → `task_parmtr` in a
 strict order, see `thinkwise-sf-control-procedures`'s "Creating a brand-new Task"
 section), a subroutine has **no chicken-and-egg gate**: create the `subroutine` row, then its
-`subroutine_parmtr`/`subroutine_return_col` children, in any order, all through ordinary
-`stage_resource`/`patch_resource`/`commit_resource` calls.
+`subroutine_parmtr`/`subroutine_return_col` children, in any order. **(Indicium MCP)** One
+`stage_and_commit_resources` call carries the subroutine and its children (see `thinkwise-sf-base`
+"Bulk writes: `stage_and_commit_resources`").
 
 ### `subroutine` fields
 

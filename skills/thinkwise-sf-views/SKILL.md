@@ -146,8 +146,12 @@ it with the user rather than defaulting to a view.
      because a detail grid on the real table listing view rows is rarely useful. If two or more view
      columns point at the same target table, set `ref_add` on each (e.g. `"most_recent"` /
      `"upcoming"`) so their auto-derived `ref_id`s don't collide. The `ref_id` is derived from the two
-     table ids (plus `ref_add`) and read-only, so it can't carry a custom prefix.
+     table ids (plus `ref_add`) and read-only, so it can't carry a custom prefix. `ref.order_no` stays
+     hidden while `show_detail` = false — don't send it on such a ref.
 4. Write and assign the actual query (below).
+   **Indicium:** steps 1–4 fit one `stage_and_commit_resources` call — view `tab`, its `col`s, each
+   `ref` + `ref_col`, then the `control_proc` and its template (code last); see `thinkwise-sf-base`'s
+   "Bulk writes: `stage_and_commit_resources`".
 5. Regenerate and verify the generated code (below).
 
 **The new view and its columns need translating, same as any table.** `tab`/`col` created here get

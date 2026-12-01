@@ -70,6 +70,12 @@ procedures still in development, duplicate icons from a linked icon model). Diag
 through the API (see `thinkwise-sf-data-model`), so expect `val_tab_without_diagram_tab` for every new
 table.
 
+To list every finding with a readable object name in one read, query `validation_modeler` with
+`is_validation_msg eq true` and `$select=validation_id,validation_type,validation_modeler_description`
+(e.g. `feature - business_value_score`); `is_validation eq true` lists the validations themselves with
+their descriptions. `$apply=groupby(...)` on `validation_msg` fails with a server error, so count
+client-side.
+
 ## Data migration mapping
 
 The data migration mapping exists relative to the branch's **upgrade source**, set with

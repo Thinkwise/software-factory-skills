@@ -233,12 +233,19 @@ decision order and how generated code round-trips to its template in
    bug. Setting `template_description` first and `template_code` last in the same combined
    `stage_resource`/`patch_resource` call (tested on both a fresh add and a later edit) landed both fields
    correctly every time, with no follow-up patch needed. Order the properties this way and re-read the
-   result once — there's no need to isolate `template_code` into its own call.
+   result once — there's no need to isolate `template_code` into its own call. A trailing newline in
+   `template_code` is trimmed on save.
+   **(Indicium MCP)** Steps 3–4 (and a static assignment, step 6) fit one `stage_and_commit_resources`
+   call: `control_proc` under `branch` → its template (description first, `template_code` last) →
+   `template_prog_object_item`, the last only if the target `prog_object` already exists. General
+   rules: `thinkwise-sf-base` "Bulk writes: `stage_and_commit_resources`".
 5. Write the SQL against the generated scaffold, in the dialect(s) confirmed in step 1, save,
    regenerate to confirm valid program-object code — then actually read the generated
    `prog_object_generated_code` text, don't just trust that generation completed without error.
 6. Assign it (static via Assigning tab, or SQL via staged insert against `#prog_object_item`/
-   `_parmtr`). If the target object is new and missing, regenerate the code group first. Multi-dialect:
+   `_parmtr`). If the target object is new and missing, regenerate the code group first — a static
+   assignment to a missing `prog_object` answers 403 on `prog_object_id` (a lookup mismatch, not a
+   rights gap). Multi-dialect:
    one `template_prog_object_item` row per `(rdbms_type, prog_object_id)`.
 7. Validate, optionally route through Code review, attach Unit tests.
 8. Deploy: stale program objects (auto-flagged once template/assignment changed) get generated and
@@ -270,6 +277,16 @@ write API, and `task_complete_control_proc` returns 403. The route that worked: 
 above), then a comment, then approval through the change log (Code review tab). An approval while a
 comment is still open fails with 422 `change_log_open_comments` — resolve the comments first. Treat
 this as the expected shape, and tell the user if any step is refused.
+
+### Agent access on SF 2026.3+ (per the 2026.3 release notes; not yet verified live)
+
+- An agent can create/edit/delete only **static** and **staged SQL** control procedures. Other SQL
+  control procedures can be renamed but not changed, copied, tested or deleted, and the assignment
+  can't be switched static ↔ SQL.
+- Agent-written code is marked "Modified by delegated access" and is rolled back (staged) or not
+  executed (non-staged) until a person runs **"Approve agent code"** — say so when handing over.
+- Staged agent code that commits or rolls back a transaction itself is refused.
+- "Test control procedure code" now runs in a rolled-back transaction.
 
 ### Worked example: an idempotent seed
 

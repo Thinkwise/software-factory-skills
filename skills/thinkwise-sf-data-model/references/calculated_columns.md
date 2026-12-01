@@ -21,8 +21,8 @@ fact per column" and "Prefer NOT NULL..." above.
 
 **Writing `calculated_field_type` through the staging API**: pass the raw numeric value (`2` for a
 same-row `calculated_column`), not the string key — `"calculated_column"` is rejected with
-`invalid_input`. Set it together with `calculated_field_query` in the same `stage_resource`/
-`patch_resource` call, **type first**: `calculated_field_query` is hidden while the type is `none`, so
+`invalid_input`. Set it together with `calculated_field_query` in the same write (one batch record or
+`patch_resource` call), **type first**: `calculated_field_query` is hidden while the type is `none`, so
 an add that sends the query without (or before) the type is refused; an edit of a column that already
 has a type may send the query alone. A commit with the type but no query succeeds anyway and stores
 the Software Factory's example comment as the query — never leave the query for a later write.

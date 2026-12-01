@@ -58,5 +58,5 @@ Worth knowing going in, since these are reported pain points rather than bugs in
 - Users have reported the four area names (Filters/Categories-Rows/Series-Columns/Values) not always
   matching what they expected from the running app's terminology, and that assigning a field to one
   area can visually surface elsewhere unexpectedly — when a placement looks wrong after a
-  `patch_resource` on `cube_area`, re-query `cube_view_field` to confirm the stored value rather than
+  write to `cube_area`, re-query `cube_view_field` to confirm the stored value rather than
   trusting a stale prior read.

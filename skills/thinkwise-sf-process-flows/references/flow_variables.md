@@ -34,7 +34,9 @@ exists — e.g. one `_col_input` row per column of the action's table, one `_fix
 parameter that type supports. **Staging an `add` on any of these child entities is rejected outright**
 (before you even get to set a field) — query for the existing placeholder row first (filter by
 `process_action_id`), then stage an `edit` against its full composite key (including
-`tab_id`/`col_id`/`input_parmtr_id`/`task_parmtr_id` as applicable) instead.
+`tab_id`/`col_id`/`input_parmtr_id`/`task_parmtr_id` as applicable) instead. (Indicium MCP) In a
+`stage_and_commit_resources` call these edits can follow the action's add directly — the rows exist
+as soon as that record commits; the keys are predictable, so no query is needed in between.
 
 - Every action also gets one placeholder row whose key values are `$` (a label row for the designer);
   skip it.

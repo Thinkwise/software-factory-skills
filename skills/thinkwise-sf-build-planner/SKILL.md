@@ -251,7 +251,9 @@ Produce the build plan with this content, regardless of output format:
 4. **Sequencing** — an explicit *numbered* step list (not a prose "build order" paragraph),
    respecting the dependencies surfaced during the interview, and building any new screen type from
    step 3 first, since the tables/variants that use it reference it by id. The number of steps here is what the execution-time progress
-   percentage is measured against (see below).
+   percentage is measured against (see below). On an Indicium connector each object graph becomes
+   one `stage_and_commit_resources` call — list the records per batch in the plan shown for approval;
+   confirm-before-mutate still applies.
 5. **Open risks** — anything still uncertain or deferred
 6. **Final verification gate** — always the last line item, regardless of how small the plan is: run
    the translation completeness query from `thinkwise-sf-data-model`'s "Translating new

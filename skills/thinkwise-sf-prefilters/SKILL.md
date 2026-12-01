@@ -53,6 +53,10 @@ connector's own role rights, though: a write can be rejected outright even thoug
 plain, well-formed weak entity under `tab` and reads work fine — see the last two checklist items
 below before concluding a rejection means the object isn't directly writable.
 
+Write a table's set in one `stage_and_commit_resources` call: the `tab_prefilter_grp` first, then each
+`tab_prefilter` and its `tab_prefilter_col` rows, then edits of their auto-created
+`transl_object_transl` rows (label, tooltip) — see `thinkwise-sf-base`'s "Bulk writes".
+
 ### `tab_prefilter`
 
 | Field | Type | Notes |
@@ -181,9 +185,8 @@ full write-up of each.
 `tab_prefilter_description` and `tab_prefilter_grp_description` are translatable labels like any
 other model text — see `thinkwise-sf-translations` for the full mechanics
 (`transl_object`/`transl_object_transl`, the bracket-placeholder default, `branch_appl_lang`). Setting
-the `_description` field when creating a prefilter or group only fills the base/default language;
-that's the same one-language-at-a-time trap the translation skill describes for every other object.
-Before considering a prefilter or group done, check `transl_object_transl` across every language the
+`tab_prefilter_description` fills no translation at all — the `transl` stays the `[id]` placeholder
+(verified 2026-11-30); write the label on `transl_object_transl` itself, per language. Before considering a prefilter or group done, check `transl_object_transl` across every language the
 branch actually supports (`branch_appl_lang`) for lingering `[bracket]`-placeholder text on that
 object, rather than assuming one write covered every configured language. Confirm the live
 `type_of_object` value for `tab_prefilter`/`tab_prefilter_grp` rather than guessing it — the

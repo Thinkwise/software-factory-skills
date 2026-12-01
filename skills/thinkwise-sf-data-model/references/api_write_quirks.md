@@ -18,8 +18,9 @@ UI directly, not assumed:
   write behavior, not a quirk of one field. The mechanism and the ordering rule live in
   `thinkwise-sf-base`'s "Hazards once real writes start". Practical pattern, held with zero drops across
   ~100 near-identical weak-entity creates (`elemnt`, `transl_object_transl`, `list_bar_item`): put
-  every field in the initial `stage_resource` `properties` array, enabling fields before the fields
-  they open, commit once, and re-read every written field.
+  every field in the record's `properties` array (one `stage_and_commit_resources` record), enabling
+  fields before the fields they open, and re-read every written field. In a batch a refused property
+  discards the whole record and stops the call; overrides by a later field are not reported.
 - **Some fields only open once another field has a value.** Send the controlling field first (earlier
   in the same write, or in an earlier write):
   - `default_value` (constant) is editable only while `type_of_default_value` is 0 (constant); send it

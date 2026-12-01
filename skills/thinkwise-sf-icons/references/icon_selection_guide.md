@@ -167,15 +167,14 @@ and "selected" in the same control. Provide a neutral icon for unknown/not-appli
 showing an error glyph. Avoid culturally or socially loaded person/gender imagery unless the business
 meaning requires it and it's been reviewed.
 
-## Form navigation icons (`form_next_grp_icon_id` / `next_tab_icon_id`)
+## Form group and section label icons (`form_next_grp_icon_id` / `next_tab_icon_id`)
 
-These render small (historically ~16×16) and should be very simple — a "jump to related group/tab"
-affordance, not a full illustration. Good uses by target subject: Address → map pin/home; Contact →
+These sit next to a form group's or section's label, render small (historically ~16×16), and should
+be very simple, not a full illustration. The Software Factory flags a reachable group label without
+one, so give every group label an icon. Good uses by target subject: Address → map pin/home; Contact →
 person/phone/envelope; Planning → calendar; Financial → currency/calculator; Attachments → paperclip;
 Audit/history → clock/history; Security → lock/shield; Integration → plug/sync; Advanced settings →
-sliders/gear. Don't add an icon to every group — labels and whitespace often provide better hierarchy
-on their own; an icon earns its place for collapsed sections, repeated patterns across forms, or groups
-needing quick recognition. A collapsible section should keep a meaningful label even with an icon — a
+sliders/gear. A collapsible section should keep a meaningful label even with an icon — a
 cog alone doesn't say whether the section holds pricing config, integration settings, or permissions.
 
 ## Message-option and process-choice icons (`msg_option.icon_id`)

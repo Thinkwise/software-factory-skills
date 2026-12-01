@@ -106,6 +106,12 @@ own parent.
 5. `process_flow_schedule` (only if this will run unattended — see [[#Schedules]])
 6. Translation of anything user-facing (see "Translation" below)
 
+**(Indicium MCP) One `stage_and_commit_resources` call per flow:** `process_flow` → `process_variable`
+rows → `process_action` rows → `process_step` rows → edits of the `process_action_modeler_*` rows. The
+modeler rows are pre-seeded as soon as their action commits, so they can be edited later in the same
+call. A refused read-only field (e.g. `last_process_action_successful` on a step leaving `start`) stops
+the batch at that record. General rules: `thinkwise-sf-base` "Bulk writes: `stage_and_commit_resources`".
+
 ## Creating the flow, its actions, and its steps
 
 Build order is strict: **`process_flow` → `process_action` → `process_step` → `process_variable`.**
@@ -241,7 +247,8 @@ For the full naming convention table and the canvas-alignment guidance, read
   `tab_id`/`task_id` come before `process_action_id`, this lands every field correctly in
   a single round trip. Setting type + target on an add makes the Software Factory rewrite
   `process_action_id` to `<type>_<target>` (e.g. `zz_exec` → `execute_task_zz_probe_task`), so send
-  your own id last and read the id back from the returned `fields` block before moving on.
+  your own id last and read the id back (the `fields` block, or the record's `location` in a batch)
+  before moving on.
 - Send your own `process_step_id` on every step (conventionally `<from_action>_<to_action>`) — it is
   not generated; it stays null and mandatory after the last/next actions are set.
 - Don't add `start`/`stop` — they exist as soon as the `process_flow` is committed.

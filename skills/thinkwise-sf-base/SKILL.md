@@ -87,8 +87,9 @@ connector.
 Every `thinkwise-sf-*` skill inherits these rules **instead of restating them**. Where a
 skill's own text conflicts with these, follow these.
 
-- **Confirm-before-mutate.** Before the *first* `stage_resource`/`stage_task`/`patch_resource`/
-  `commit_resource` call for a piece of work, state the concrete plan in plain language — what will be
+- **Confirm-before-mutate.** Before the *first* `stage_and_commit_resources`/`stage_resource`/
+  `stage_task`/`patch_resource`/`commit_resource`/`delete_record` call for a piece of work, state the
+  concrete plan in plain language — what will be
   created/changed, the key design choices, and how it fits the existing model — and get explicit
   confirmation. Scope the plan to the work's real grain: a multi-artifact goal gets one bundled plan
   (`thinkwise-sf-build-planner`); a single artifact gets a short plan covering its own
@@ -157,9 +158,11 @@ a clean-looking response as proof the record is correct.
   commit.** Don't commit a half-applied record — it hides the real cause. Isolating each field into
   its own call is *not* needed — ordering alone resolves it. Known cases, all fixed by ordering:
   `control_proc_template.template_code` (after `template_description`), `list_bar_item_description` /
-  `list_bar_grp_description` (after the id/target fields), `transl_object_transl.transl_plural` (after
-  `transl`), `cube_view_field.cube_area` (after `order_no`), and `process_action_id` (after the
-  id-deriving fields).
+  `list_bar_grp_description` (after the id/target fields), `transl_object_transl.transl_plural` and
+  `approval_status` (after `transl`), `dom.alignment` (after `dttp_id`/`control_id`),
+  `cube_view_field.cube_area` (after `order_no`), and `process_action_id` (after the id-deriving
+  fields). **The same ordering applies to each record in a batch** — there a refused property discards
+  the whole record instead of half-applying it, and a value the logic overrides is not reported.
 - **Look-up/key fields resolve by display value by default.** A plain value is matched against the
   look-up's display column, which need not equal the key: a branch can display as
   `MAIN (read-only)`, so `branch_id = 'MAIN'` failed with `lookup_not_found`. For key look-ups pass
@@ -181,18 +184,50 @@ a clean-looking response as proof the record is correct.
   0.3–2.3 s per run, so run one code-group generation per branch at a time and retry a lock error with
   backoff. Use the branch's Reset lock task only for a lock a crashed job left behind, never for one a
   running job holds. (Reported on SF 2026.2.)
-- **Several staged resources may be open at once, and bulk work should fan out.** Each has its own
-  `staged_url`; staging 15–25 self-contained records per message (every field in the initial
-  `stage_resource` `properties` call) and committing them in the next is far faster for bulk element /
-  translation / menu-item work. Whatever the shape, re-read each resource's returned `fields` before
-  its commit — the property-drop hazard above is per-call and per-resource, and it is most likely when
-  a multi-property call reports a failed op: the property just before the failure can show as
-  `applied` yet still hold its old value. Separate connector sessions are independent of each other,
-  so parallelizing across sessions is safe.
+- **For more than one record, use the batch tool — see "Bulk writes" below.** Single-record
+  `stage_resource` stays the tool for inspecting a record's field states before committing it. When
+  you do stage several resources by hand (a connector without the batch tool), each has its own
+  `staged_url`; re-read each one's returned `fields` before its commit — the property just before a
+  failed op can show as `applied` yet still hold its old value.
 - **A commit can report the staged resource as not-found/expired** right after a successful stage/patch
   in the same sequence. Treat it as a transient hiccup: re-read the target to see whether the change
   landed; if it didn't, redo the whole stage → patch → commit from scratch rather than trying to resume
   the expired staged resource.
+
+### Bulk writes: `stage_and_commit_resources`
+
+Indicium 2026.3+ offers `stage_and_commit_resources`: one call takes a list of records, each with its
+own `stage_resource` arguments (`action` add/edit, `entity_set`, `key`, `parent_entity_set` +
+`parent_key`, `detail_nav`, ordered `properties`), and stages + commits them in order. Entity sets may
+differ per record. Use it for **any work of two or more add/edit records** — typically one call per
+object graph (e.g. dom → elemnt → tab → col → ref → ref_col → indx). Verified 2026-11-30: ~30 records
+commit in under 2 s, and a whole report, menu, cube, process flow or web connection fits in one call.
+If the connector lacks the tool, fall back to `stage_resource` → `commit_resource` per record.
+
+- **Order records parents first.** A parent added earlier in the call can be the parent of later
+  records when its key is known up front (most SF keys are supplied, and some are predictable, e.g.
+  `ref_<source>_<target>`). Rows the Software Factory creates on commit — pre-listed `_overview` rows,
+  `process_action_modeler_*` rows, the new object's `transl_object_transl` rows — can be edited later
+  in the same call. A server-assigned key (e.g. `conditional_layout_condition_no`) comes back in
+  `committed[i].location`; send its children in a next call.
+- **Not a transaction.** The call stops at the first failing record: earlier records stay committed, the
+  failed one is discarded (nothing left staged), later ones are listed in `not_attempted`. Fix the cause
+  from `stopped_at.result` — a refused property returns the record's full field states — and resend from
+  `stopped_at.index`. Only the argument shape is checked up front (an edit without `key` rejects the
+  whole call); a partial key or bad parent fails at that record's turn. After a timeout or an empty
+  answer, read back with `execute_odata_query` before resending anything.
+- **Verify by reading back.** A success returns only `committed[{index, location}]`, no field values.
+  Compare each `location` with the key you intended — a key the logic rewrote shows there (a
+  `process_action_id` became `execute_task_<task>`). Non-key changes by default/layout logic do not
+  show (an INT domain's `alignment` reset, a column auto-set `primary_key`/`mand`, `menu_platform`
+  9): re-read the written fields, at most ~5 parallel reads (20+ parallel reads timed out).
+- **Add and edit only.** Delete with `delete_record`, one record per call; independent deletes can be
+  sent in parallel. Deleting a `dom` removes its `elemnt` rows and deleting a `role` its rights, but
+  the objects' `transl_object` rows stay — delete those separately, by the ids in `committed[].location`
+  (a key the logic rewrote, e.g. `execute_task_<task>`, carries that id into its translation object, so
+  cleanup by your own prefix misses it).
+- **Plan and permissions are unchanged.** Confirm-before-mutate covers the batch: list the records per
+  call in the plan. Writes still need `allow_delegated_mutation` on the branch.
 
 ### Weak/dependent entities need their full key — including the parent's
 
@@ -216,15 +251,20 @@ edits and deletes use the plain set. Some of these routes depend on the domain l
 | `tile` (`tile_grp`) | split: `tile.gui_modeler_tile` under the parent · single: **flat** add with the full key (under-parent answers `detail_nav_not_found`) | differs |
 | `cube_field` (`cube`) | `cube_field.gui_modeler_cube_field_type_dimension` / `..._type_value` under the parent | both |
 | `unit_test_col_filter` (`unit_test`) | `unit_test_col_filter.trigger` under the parent | both |
-| `web_connection_endpoint_parmtr` (`web_connection_endpoint`) | split: `web_connection_endpoint_parmtr.gui_modeler_web_connection_endpoint_parmtr` under the parent · single: **flat** add with the full key | differs |
-| `web_connection_endpoint_output_parmtr` (`web_connection_endpoint`) | single: **flat** add with the full key · split: not verified, try under the parent | differs |
-| `task`, `msg`, `menu` (`branch`) | under `branch` — a bare add is refused | single-domain; split not verified |
+| `web_connection_endpoint_parmtr` (`web_connection_endpoint`) | `web_connection_endpoint_parmtr.gui_modeler_web_connection_endpoint_parmtr` under the parent · single: a **flat** add with the full key also works | both |
+| `web_connection_endpoint_output_parmtr` (`web_connection_endpoint`) | single: `web_connection_endpoint_output_parmtr.gui_modeler_web_connection_endpoint_output` under the parent, or a **flat** add with the full key · split: not verified, try under the parent | differs |
+| `unit_test_data_set` (`unit_test`) | `unit_test_data_set.mock_data` under the parent (the plain set answers `detail_nav_not_found`) | single-domain; split not verified |
+| `task`, `msg`, `menu`, `dom`, `tab`, `ref` (`branch`) | under `branch` — a bare add is refused; `dom.domain_modeler` under `dom_modeler` answers 404 | single-domain; split not verified |
+| `indx` (`tab`) | under `tab`; `indx_col` under `indx` | single-domain; split not verified |
 
 Some children aren't added at all: the Software Factory pre-lists one candidate row per parent element
 in an `_overview` set (`allow_add = false`, `allow_update = true`), and editing the candidate creates the
 real row — e.g. `map_data_mapping_overview`, `scheduler_view_resource_col_overview`.
 
-If the listed route is refused, try the other one before treating it as unsupported.
+If the listed route is refused, try the other one before treating it as unsupported. An add without a
+parent answers `parent_context_required` with `candidate_parents`. On `detail_nav_not_found`, read the
+parent's `detail_ref_*` navigation in `get_entity_definition`: its target is often a variant entity set
+(`<entity>.<variant>`) — add through that set.
 
 ### Batch `get_entity_definition` for a known object graph, but watch for token bloat
 
@@ -242,8 +282,12 @@ use a live sample read (`$top=1`, no `$select`) instead, which answers it far mo
 ### A single field's value can be truncated when read back, with no error
 
 Reading a large text field (a control procedure template's SQL body, a generated object's code)
-truncates at roughly 5000 characters with a truncation note appended. It is a per-value ceiling, not a
-response-size one — changing `$select` does not move it.
+truncates with a `[TRUNCATED: showing <n> of <total> characters]` note appended. It is a per-value
+ceiling, not a response-size one — changing `$select` does not move it. The ceiling is an Indicium
+setting: it was 5000 characters; per the 2026.3 release notes the default is now 10,000 in collection
+reads and 150,000 for **a single record read by its key** (not yet measured live). So read a long field
+by key with a `$select` of that field (`/control_proc_template(model_id='…',…)?$select=template_code`)
+before concluding it can't be read whole.
 
 **No reliable chunked-read workaround.** Paging with
 `$apply=compute(substring(<field>, <offset>, <length>) as <alias>)` has been tried and was silently
@@ -276,4 +320,21 @@ to one object type live in that object's skill — e.g. `prog_object` adds
 (`thinkwise-sf-control-procedures`), diagrams (`thinkwise-sf-data-model`), complete creation
 (`thinkwise-sf-deployment`), report layout upload (`thinkwise-sf-reports`). Before recording any new
 "doesn't work" route, rule out a rights gap first (see `thinkwise-sf-data-model`'s
-`references/api_write_quirks.md`).
+`references/api_write_quirks.md`) — and a lookup mismatch: a `403 staging_request_failed` naming a
+lookup/key field can mean the value fails the lookup's filter, not a missing right. Seen: a scheduler's
+`add_activity_task_id` (the task must first be linked to the table via `tab_task`), its
+`activity_start_task_parmtr_id` (the parameter must be date/datetime), a static assignment's
+`prog_object_id` (the program object must already exist). (A super-user role's `role_*_overview` rows
+also answer 403 on edit — cause not confirmed; it already holds every right.)
+
+**Agent restrictions in SF 2026.3** (per the release notes; not yet verified live — the test repository
+was pre-2026.3). In a branch with delegated mutations an agent can create, edit and delete only static
+and staged SQL control procedures (see `thinkwise-sf-control-procedures`); its code needs a person's
+"Approve agent code" before it runs for real. Deploying, running code or tests and IAM sync need
+"Allow delegated access" on the runtime configuration / target IAM (see `thinkwise-sf-deployment`).
+Person-only: model import/export, merge sessions, reverting a branch, approving agent code and change
+logs, and changing enrichments, runtime configurations, file storage, message brokers, OAuth/web
+connection settings, database servers, IAM configurations and branch access. A refused action comes
+back with a message that explains why and what to do instead — relay it. Branch names may contain
+letters, digits, `.`, `_` and `-`; a branch an agent creates gets an automatically assigned database
+name.

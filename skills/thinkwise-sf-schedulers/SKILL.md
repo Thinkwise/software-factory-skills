@@ -106,13 +106,14 @@ grouping and activity title/tooltip/start/end column pointers, and the dragging 
   Navigate to the `tab` row and add through `detail_ref_tab_scheduler`; that also auto-populates
   `tab_id`, `model_id` and `branch_id`, so there is no need to set them by hand. When an unscoped add
   is rejected, check the entity's parent-relationship options before concluding access is missing.
-- **Binding the Add-activity task depends on the domain layout.** Build and generate the task itself
-  through the API first (that works on both).
-  - **(Indicium · single-domain)** Patch `add_activity_task_id` directly; once it is set,
-    `activity_start_task_parmtr_id` opens and can be patched too. Read both back.
-  - **(Indicium · split-domain)** Both fields were refused with `unknown_property`, even isolated on a
-    freshly staged resource, and `add_activity_task_id` while reporting `editable`. Try once; on
-    refusal **bind both `scheduler` fields by hand in the Software Factory** and say so.
+- **Binding the Add-activity task has two prerequisites.** `add_activity_task_id` accepts a task only
+  once a `tab_task` links it to the scheduler's table; `activity_start_task_parmtr_id` accepts only a
+  date/datetime task parameter. Otherwise both answer 403 — a lookup-filter mismatch, not a rights gap.
+  - **(Indicium · single-domain)** With both prerequisites met, set `add_activity_task_id` directly;
+    once it is set, `activity_start_task_parmtr_id` opens and can be set too. Read both back.
+  - **(Indicium · split-domain)** Both fields were refused with `unknown_property` in an earlier session
+    (prerequisites not checked then). Check the prerequisites, try once; on refusal bind both
+    `scheduler` fields by hand in the Software Factory and say so.
 - `activity_start_task_parmtr_id` is the Add-activity task's parameter that receives the clicked time
   cell's start date/time — the link that makes click-to-create land on the right slot. It stays hidden
   in the write API's field view until `add_activity_task_id` is set.
@@ -179,7 +180,12 @@ add of a new `scheduler_view_resource_col` record (even when correctly routed as
 candidate column** on the view's subject, defaulting to not-included. The correct approach is to
 address that existing row directly by its full key (`model_id`/`branch_id`/`tab_id`/
 `scheduler_view_id`/`col_id`) as an **edit**, then set `include_resource_col = true` and the
-`order_no`/`col_width` you want — not to add a new row. If an API's schema exposes both a plain-named
+`order_no`/`col_width` you want — not to add a new row. The row exists as soon as the view commits.
+
+**(Indicium MCP) One `stage_and_commit_resources` call for the whole Scheduler:** subject `tab` + its
+`col`s → `scheduler` → `scheduler_view` rows → the `default_scheduler_view_id` edit →
+`scheduler_view_resource_col_overview` edits. General rules: `thinkwise-sf-base` "Bulk writes:
+`stage_and_commit_resources`". If an API's schema exposes both a plain-named
 entity and an "overview"/similarly-suffixed variant for the same data, and a direct add on the plain
 one fails, check whether the variant is the one actually meant to be written to.
 

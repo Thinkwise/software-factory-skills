@@ -96,7 +96,7 @@ explicitly check/set `tab_variant_tree.parent_col_id` yourself (see the Tree sec
 ## Confirm the design before touching tab/col
 
 This skill inherits `thinkwise-sf-base`'s "Shared conventions" — confirm-before-mutate
-and ask-don't-default — for every `stage_resource`/`patch_resource` call below; see that section for the
+and ask-don't-default — for every write below (one `stage_and_commit_resources` call per component setup); see that section for the
 general rules. What's specific to these five components: the choice that needs stating and confirming is
 almost always a single up-front *mode* pick with real behavioural consequences, not a field-by-field
 detail, so it's easy to fold silently into the first `tab`/`col` patch if you're not deliberate about it.
