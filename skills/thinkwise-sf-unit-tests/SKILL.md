@@ -38,6 +38,9 @@ straight to phase 3.
    children — **(Indicium MCP)** one `stage_and_commit_resources` call per test (see step 5 for the
    shape), `stage_task` for bound/lifecycle tasks. See "Building a unit test" below for entity order.
 
+Phases 1–2 stay on the main thread. The approved build in phase 3 may go to a Sonnet subagent (see
+`thinkwise-sf-base`'s `references/model_tiering.md`).
+
 ## Domain and entity discovery
 
 Domain: split-domain instances `manage_unit_tests`; single-domain `sf/software_development`;

@@ -17,10 +17,14 @@ implements it.
    layout, surface, model, branch) rather than re-deriving it here. Without an Indicium MCP
    connector, the plan is still produced the same way, but it is handed over as manual Software
    Factory steps and/or SQL for the user to apply, not executed by the sibling skills through a
-   connector — say so in the plan.
+   connector — say so in the plan. Run the interview and plan on the main thread at Opus/Fable tier
+   (see `thinkwise-sf-base`'s `references/model_tiering.md`, "Session on the wrong tier").
 1. **Anchor the goal first, before any technical branching.** Ask one question: restate the
    problem as *outcome + who benefits + trigger event + success condition*, give your own
-   recommended restatement, and get it confirmed. Nothing below should start until this is settled
+   recommended restatement, and get it confirmed. Where a part is unclear, put your best guess into the
+   restatement and mark it as an assumption ("assumed: the assignee gets the reminder"), rather than
+   asking about it. The user corrects it in the same answer. End the message on that one confirmation
+   question. Nothing below should start until this is settled
    — a wrong anchor makes every downstream decision wrong too.
 2. **Explore the live model before asking anything else.** Read the existing tables, screens,
    tasks, and processes relevant to the goal through the connector — including existing web
@@ -28,7 +32,10 @@ implements it.
    the model can already answer — e.g. don't ask "do you have a customer table" when a read can
    tell you. Without a connector, work from metadata the user pastes (e.g. `get_sf_metadata` JSON)
    and ask only for what it doesn't show.
-3. **Ask one question at a time** — never bundle multiple decisions together.
+3. **Ask one question at a time** — never bundle multiple decisions together. A message ends with
+   exactly one question: no "in particular, …" or "also, …" follow-ups. With a structured question
+   tool, send one question per call even when it accepts several. Park every other open point and
+   raise it as its own question later.
 4. **Walk the decision tree top-down, resolving dependencies before dependents.** Use the tree
    below as the default shape, but skip branches the anchor step already ruled out.
 5. **Provide your own recommended answer** for every question, and the principle behind it — think
@@ -210,6 +217,11 @@ Resolve in this order — later branches often depend on earlier ones:
      an explicit call on `popup_for_each_row` — batch confirmation is almost always right, per-row is
      the message-storm anti-pattern). Don't reach for confirmation just because a button "sounds
      risky" — a clearly-named button is often enough on its own.
+   - **Once per selection vs. once per row** — when a table task must act on the selected rows *as a
+     set* (one popup over N rows, one transaction, "only the first two"), plan an XML multiselect
+     parameter (`thinkwise-sf-tasks`, `references/multirow_execution.md`). Don't plan per-row
+     collection into process variables or a helper pick table. Its app-wide extended property is a
+     manual step for a person.
    - **Reuse vs. a new message** — reuse an existing `msg_id` only when severity, location, parameter
      contract, *and* remedy are all genuinely identical to an existing one; a different remedy for the
      same underlying technical failure earns its own message.
@@ -243,7 +255,9 @@ gauntlet.
 Produce the build plan with this content, regardless of output format:
 
 1. **Goal statement** — the confirmed anchor from step 1
-2. **Data model deltas** — new/changed tables, columns, domains (if any)
+2. **Data model deltas**: new/changed tables, columns and domains (if any). Every new table column
+   carries its data-sensitivity classification (no, or yes plus an anonymization). The rule and the
+   classification guide are in `thinkwise-sf-data-model`'s "Data sensitivity classification".
 3. **Artifact list** — every screen/task/process flow/control procedure/scheduler/view/prefilter/
    report/menu entry/role/web connection/message broker/cube/conditional layout/unit test needed, each with its decision, principle, and owning skill from "Recording
    decisions" above — including Form groups/sections (and any collapsible section) for a table
@@ -253,7 +267,8 @@ Produce the build plan with this content, regardless of output format:
    step 3 first, since the tables/variants that use it reference it by id. The number of steps here is what the execution-time progress
    percentage is measured against (see below). On an Indicium connector each object graph becomes
    one `stage_and_commit_resources` call — list the records per batch in the plan shown for approval;
-   confirm-before-mutate still applies.
+   confirm-before-mutate still applies. Tag each step with its execution tier (`inline` / `sonnet` /
+   `haiku`, per `thinkwise-sf-base`'s `references/model_tiering.md`), so approval covers the delegation too.
 5. **Open risks** — anything still uncertain or deferred
 6. **Final verification gate** — always the last line item, regardless of how small the plan is: run
    the translation completeness query from `thinkwise-sf-data-model`'s "Translating new
@@ -261,6 +276,9 @@ Produce the build plan with this content, regardless of output format:
    explicit item in the plan itself, not an assumed follow-up left to whichever skill happens to
    create the last object — a real build translated the new tables it created and still left every
    one of their columns at bracket-placeholder text, because nothing forced a final check.
+   When the plan adds table columns, the same item also runs the data-sensitivity gate query from
+   `thinkwise-sf-data-model`'s "Data sensitivity classification": zero undecided non-FK columns. A real
+   model reached 222 undecided columns before this check existed.
 
 This plan is the handoff point: implementation proceeds by invoking each named
 `thinkwise-sf-*` skill in sequence, not by this skill making model changes directly.

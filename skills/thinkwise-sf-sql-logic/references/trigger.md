@@ -144,6 +144,11 @@ from inserted i
 where i.price <> d.price   --price actually changed
 ```
 
+For a nullable column, compare null-safely with a sentinel that fits the column's type. On a
+`tinyint` or `bit` column, `isnull(i.col, -1)` fails at runtime with "Arithmetic overflow error for
+data type tinyint" — cast first (`isnull(cast(i.col as int), -1)`) or use
+`exists (select i.col except select d.col)`, which treats two nulls as equal.
+
 `tsf_send_message` with `abort = 1` plus `rollback` is the documented way to reverse a
 transaction from a trigger; see `references/conventions.md`.
 

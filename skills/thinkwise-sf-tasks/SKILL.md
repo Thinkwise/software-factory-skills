@@ -137,6 +137,10 @@ behaves once triggered:
 | `offline_executable` | Offline executable | On only after checking platform constraints — an offline task cannot use look-ups, and any parameter meant to be filled by the user (rather than an offline-safe default) must be hidden. |
 | `icon_id` | Icon | Set to a suitable icon from the repository as part of creating the task — the task's own icon wherever it appears (action bars, menus). Follow `thinkwise-sf-icons`; a task icon should show the outcome/verb, not a generic gear. |
 
+A table task runs once per selected row. For running it **once for the whole selection** (the XML
+parameter, the app-wide `MultiselectParameterID` extended property and who may set it, the XML shape,
+runtime limits, the per-row process-variable anti-pattern), read `references/multirow_execution.md`.
+
 ## Bound, unbound &amp; table tasks — and the security implication
 
 An unbound task (no `tab_task` row) can still be a menu item, a process-flow step, or an IAM

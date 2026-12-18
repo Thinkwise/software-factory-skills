@@ -37,6 +37,9 @@ silently by picking whatever seems safest — the `thinkwise-sf-base`
 
 Only skip asking when the user has already stated the answer unambiguously.
 
+Bulk-filling settled translations, plurals or subnames may go to a Haiku subagent. Every move above
+stays with the main thread (see `thinkwise-sf-base`'s `references/model_tiering.md`).
+
 ## Before anything else: find the existing object — don't create one
 
 Nearly every translatable object already has an auto-generated `transl_object` row the moment

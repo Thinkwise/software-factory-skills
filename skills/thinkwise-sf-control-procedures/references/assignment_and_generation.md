@@ -46,9 +46,10 @@ assignment for column-level logic (Default, Layout, Context, …) is wired throu
   list, referencing out-of-scope parameters, and **fails at deploy time, not at generation time.**
   Query `prog_object_item` for the target first to see the wrapper `order_no`s (e.g. `handler_start` 1,
   `transaction_start` 2, the generated statement ~1000) and pick a value strictly between two of them
-  — e.g. `5`. Other observed wrappers: a Task has `tasks_start` 1, `transaction_start` 2,
-  `transaction_commit` 98999, `transaction_catch` 99099, `transaction_end` 99999 and `tasks_end` 100000; Contexts and Functions
-  have their start/end items at 1 and 100000. Put your own templates at 10, 20, ….
+  — e.g. `5`. Other observed wrappers: a Task has `tasks_start` 1 and `tasks_end` 100000, and on
+  some models also `transaction_start` 2, `transaction_commit` 98999, `transaction_catch` 99099 and
+  `transaction_end` 99999 (on others only the start/end pair, so the template's own statements run
+  without a framework transaction). Contexts and Functions have their start/end items at 1 and 100000. Put your own templates at 10, 20, ….
   **A pre-mutation template runs before the framework has opened its transaction** — a bare
   `rollback transaction` there errors with nothing to roll back. Guard it:
   `if @@trancount > 0 rollback transaction`.
@@ -59,7 +60,9 @@ assignment for column-level logic (Default, Layout, Context, …) is wired throu
 - `prog_object` rows already exist once the table has ever been generated, but a new assignment still
   needs a Generate-code-group pass to re-sync `prog_object_item` (point 6 below).
 - **A direct add to `template_prog_object_item` usually works, but can be rejected on some
-  connectors.** Try the direct add first. If it errors, mirror the Assigning screen instead: find the
+  connectors.** Send the fields in this order: `rdbms_type`, `prog_object_id`, `prog_object_item_id`,
+  `order_no`, `control_proc_id`, `template_id` — `prog_object_id` is refused until `rdbms_type` is
+  set. Try the direct add first. If it errors, mirror the Assigning screen instead: find the
   read-only "available templates" overview row for the target `(rdbms_type, prog_object_id,
   control_proc_id)` and invoke its bound add-assignment action for the specific `template_id` — it
   writes the same junction row through a task.
@@ -112,6 +115,12 @@ Generating code is **two separate tasks**. Running only the first produces no co
 3. **Step 1 is needed for a brand-new object and after every new static assignment** (see point 6).
    Only an edit to the code of a template that is already assigned goes straight to step 2.
 4. **`prog_object` is not directly writable** — add returns `403`. Always go through step 1.
+   Delete also returns `403`. Deleting a table, task, domain or control procedure leaves its program
+   objects behind (`table_`, `default_`, `handle_`, trigger, smoke-test, `ug_create_domain_`, …).
+   To remove them, re-run `task_generate_code_grp` bound to each affected group's framework control
+   procedure (the `prog_object.control_proc_id` of the leftover, e.g. `sql_defaults`). That removes
+   obsolete objects, except `ug_table_<tab>` (group `upgrade_sql_create_tables`), which stays. Leave
+   that one to the Software Factory.
 5. **A brand-new *standalone* subroutine** (`PROCEDURES`/`FUNCTIONS`/`TABLE_VALUED_FUNCTIONS`) with no
    table/view/task to hang off gets its placeholder (`proc_<id>`/`func_<id>`) the same way — verified
    live on PostgreSQL and SQL Server: add the `subroutine` and its parameters first, then a control

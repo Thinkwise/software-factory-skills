@@ -143,7 +143,7 @@ through the write API on SF 2026.2):
 |---|---|
 | `enable_sliding_window` | Off: a page spans the full range of the highest timescale (Jan 1–Dec 31 for a year). On: the window centres on *today* — quarter/month start a week back, year a month back |
 | `show_label_lowest_time_scale` | Off still slices cells at that interval for fine-grained drag-drop; it only suppresses the header labels |
-| `use_time_scale_*` + `time_scale_*_interval` | Which timescales are active, and the interval of each (e.g. every 2 hours). Setting a `use_time_scale_*` flag `true` fills its interval with `1`; each `time_scale_*_interval` stays hidden until its own `use_time_scale_*` is true, so send the flag first |
+| `use_time_scale_*` + `time_scale_*_interval` | Which timescales are active, and the interval of each (e.g. every 2 hours). Setting a `use_time_scale_*` flag `true` fills its interval with `1`; each `time_scale_*_interval` stays hidden until its own `use_time_scale_*` is true, so send the flag first. Each interval must divide evenly into the next higher active timescale (a week interval of 4 fails under quarter — `val_scheduler_view_time_scale_interval_invalid` — but passes under month) |
 | `min_displayed_time` / `max_displayed_time`, `hide_monday`…`hide_sunday` | Business-hours and weekday clamp. The `hide_*` flags and `day_label_format` become editable only once the day timescale is enabled — send `use_time_scale_day = true` first |
 | `scheduler_view_type` | Hidden in the write API's field view — don't send it |
 

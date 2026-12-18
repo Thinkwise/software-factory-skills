@@ -14,6 +14,11 @@ automatically whenever no cube definition exists for the effective subject — i
 it's missing its pivot, check that a `cube` row actually exists for that table before assuming a
 component-wiring bug.
 
+Models often also carry pivot-only screen types without a chart — `pivot_grid`,
+`pivot_grid_horizontal`, `pivot_grid_no_fields` (query `screen_type` for the model to confirm). Set
+**both** `tab.main_screen_type_id` and `tab.detail_screen_type_id`: a cube table shown as a detail
+uses the detail screen type, and without one it renders as a grid/form instead of a pivot.
+
 ### Per-table-variant overrides
 
 Same field-level inheritance pattern documented generically in `thinkwise-sf-variants`

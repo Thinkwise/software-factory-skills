@@ -93,11 +93,11 @@ and see "How to diagnose" in `logic_concept_design_guide.md`.
 - **Layouts, Contexts, Processes**: same restrictions as Defaults, **plus**: never send messages
   here at all.
 - **Tasks & Subroutines (stored procedures)**: avoid cursors where possible; always wrap in
-  explicit transactions — **verified live: for Task and Handler code types, the code group's own
-  generated wrapper items (e.g. a `transaction_start`/`transaction_commit`/`transaction_catch` set)
-  already bookend your assigned template as separate `prog_object_item` rows, so your own template
-  should contain just the business logic, not its own `begin tran`/`commit tran`; check
-  `prog_object_item` for the target object before adding transaction statements by hand**; if a cursor
+  explicit transactions — **check `prog_object_item` for the target object first. On some models the
+  code group's own wrapper items (`transaction_start`/`transaction_commit`/`transaction_catch`) already
+  bookend your template, and then it holds just the business logic, with no `begin tran`/`commit tran`
+  of its own. On others a Task has only `tasks_start`/`tasks_end`, and a template with more than one
+  writing statement needs its own transaction** (a single statement is atomic by itself). If a cursor
   is unavoidable, wrap each iteration in its own transaction.
 - **Subroutines (functions)**: no cursors, no explicit transactions, no table writes, no messaging —
   pure functions only.

@@ -73,6 +73,9 @@ that's meaningful on a leaf cell (e.g. "utilization above 95%") is frequently mi
 same rule also colors a grand total. This mechanism applies only to modeled standard cube views, not
 ad hoc views end users build for themselves via the Cube panel.
 
+Add each layout under its `cube_view_field` (the field being colored). `background_type` is hidden
+on add and refused if sent — set only the light/dark background and font colors.
+
 ### Chart extras — constant lines and custom series colors
 
 - `cube_view_constant_line` — a fixed threshold/target line drawn on a chart's `x_axis` or `y_axis`

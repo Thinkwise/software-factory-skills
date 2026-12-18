@@ -77,7 +77,8 @@ Most grants only make the parts of an object **available** to the role; each par
   - prefilter rows read `visible` true by default: send `always_on` true for one that limits the role
     to its own rows (with `visible` false to lock it), and `visible` false for one the role must not
     switch;
-  - every cube field stays ungranted.
+  - every cube field and cube view stays ungranted (`role_cube_field_overview`,
+    `role_cube_view_overview` — grant each view the role should open).
 - **Task and report parameters** stay hidden (3) after the task or report is granted: give each 0 or 1.
   A task parameter's effective access also counts the table task, so grant that too. A parameter whose
   own `type_of_col` is 3 stays hidden whatever the role grants — change the parameter instead. Read back
@@ -102,6 +103,12 @@ Setting `update_granted` true also switches on `grid_edit_mode_granted`, `import
 should not have them. Without update they are read-only (and false): don't send them in an edit that
 doesn't set `update_granted` true, not even as false — a refused field stops the rest of the write.
 
+### After turning off `allow_add` on a table
+
+Roles keep their `insert_granted` (and `import_granted`), and validation reports
+`val_role_tab_unfairly_insert_granted`. Revoke both on every role's `role_tab_overview` row in the same
+change.
+
 ## Completing a role
 
 A role must be able to do its job on its own. With each grant, also grant what it depends on:
@@ -115,7 +122,7 @@ A role must be able to do its job on its own. With each grant, also grant what i
 - every table the role reads needs a way in: a menu item or tile, a detail from a table it opens, or a
   look-up;
 - the columns of every table it reads, the parameters of its tasks and reports, the prefilters of its
-  tables, the fields of its cubes, and the rights its process flows' actions open.
+  tables, the fields and views of its cubes, and the rights its process flows' actions open.
 
 Grant only what the job needs: read alone on look-up tables, no insert/update/delete there. A role for
 external users (a customer or employee portal) should never get read on a table it doesn't need, not
@@ -137,7 +144,7 @@ which maintain base data, are the exception and may hold several items.
 - Rights set by editing existing overview rows by full key — never add/delete them; never resend an
   unchanged value (it commits as a silent no-op).
 - After read on a table: columns granted (0/1) or deliberately hidden (3); prefilters set; cube fields
-  granted.
+  and cube views granted.
 - After a task/report grant: table task/table report granted; parameters given 0/1;
   `effective_col_access_type` read back.
 - `update_granted` side effects reset in the same write where unwanted.
