@@ -145,6 +145,49 @@ end
 **5. Reuse from other logic.** A Task can be called with `exec task_<task_id> …` from a
 process procedure, another task, or a handler.
 
+**6. Multi-row task: parse the selection XML** (SQL Server). This applies when the task has an XML
+parameter that the GUI fills with every selected row (`MultiselectParameterID`; for the setup see
+`thinkwise-sf-tasks`, `references/multirow_execution.md`). The XML is
+`<rows><row><param_id>…</param_id>…</row></rows>`. The GUI does not remove duplicates, and the
+order is the XML document order. Fall back to the cursor-row parameter when no XML arrives (API or
+menu start):
+
+```sql
+declare @selected table
+(
+    ordinal    int not null,
+    feature_id int not null
+)
+
+insert into @selected
+(
+    ordinal,
+    feature_id
+)
+select
+    r.row.value('for $r in . return count(../row[. << $r]) + 1', 'int'),  -- document position
+    r.row.value('(feature_id/text())[1]', 'int')
+from @multiselect_xml.nodes('/rows/row') as r(row)
+where r.row.value('(feature_id/text())[1]', 'int') is not null
+
+if not exists (select 1 from @selected)
+   and @feature_id is not null
+begin
+    insert into @selected (ordinal, feature_id)
+    values (1, @feature_id)
+end
+
+-- Distinct rows, first occurrence wins; continue set-based from here
+select
+    s.feature_id,
+    min(s.ordinal) as ordinal
+from @selected s
+group by s.feature_id
+```
+
+Rows that Context logic would disable are still in the XML, so re-check eligibility here. For
+date/time values, read them as `datetimeoffset` from the XML to avoid a day shift.
+
 ---
 
 ## Output checklist

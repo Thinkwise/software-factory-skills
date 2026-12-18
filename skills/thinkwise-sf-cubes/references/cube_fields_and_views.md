@@ -72,6 +72,15 @@ utilization, completion percentage, and variance — always guard division by ze
 propagation, and never average pre-computed row-level ratios when you can recompute them from
 aggregated numerator/denominator instead.
 
+- **Never give a calculated field the id of a column of the source subject.** The runtime then
+  selects that column un-aggregated instead of the formula, and every cube load fails with a server
+  error ("… is invalid in the select list because it is not contained in either an aggregate function
+  or the GROUP BY clause"). Validation does not flag it. Pick a distinct id (e.g. `load` next to a
+  view column `load_percentage`).
+- **Setting `summary_type` to `sql_expression` clears `col_id` and creates the `cube_field_query`
+  row itself** with a placeholder formula — edit that row's `formula`; adding one fails with a
+  duplicate key.
+
 ## Cube views
 
 `cube_view` is one full pivot/chart configuration. Confirmed fields, grouped by concern:

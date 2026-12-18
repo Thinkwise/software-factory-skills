@@ -85,7 +85,10 @@ than the raw rows:
 `calculated_field_query`); form / grid column groups; `tab.look_up_display_col_id`;
 `tab.icon_id` and column navigation icons; per-column sort / search / filter fields;
 `type_of_col` / `grid_type_of_col` / `form_type_of_col` visibility; data-sensitivity
-classification. Handle these per the rest of this skill after the import.
+classification. Handle these per the rest of this skill after the import. Data sensitivity is not
+optional: send one `col_data_sensitivity_overview` edit per imported non-FK column in a
+`stage_and_commit_resources` call straight after the import, then run the sensitivity gate query (see
+SKILL.md's "Data sensitivity classification").
 
 ### `ref_add` in the payload is ignored
 

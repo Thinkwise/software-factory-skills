@@ -58,9 +58,11 @@ shape, and fall back to the normal per-object flow if it doesn't.
   along: for a domain, its columns and task parameters; for a table, its columns, indexes (index id
   too), prefilters, and `tab_task` rows; for a column, its reference column pairs and index columns.
   They don't touch SQL text (templates, prefilter queries, view code, calculated-column queries),
-  `task_parmtr_id`s, or translations. **A table that is the source or target of a reference cannot be
-  renamed** (422): read its references, delete them, rename, then recreate each with `task_create_ref`
-  using the same settings (the new `ref_id` follows the new names). A table or column rename also
+  `task_parmtr_id`s. **A table that is the source or target of a reference can be renamed** (verified
+  on a table with one reference and a menu item): the reference, its column pairs and the menu item
+  follow, and the new `ref_id` follows the new names. Rename the key domain and then the key column on
+  both sides so the foreign key keeps the primary key's name. The translations are copied to the new
+  id (the old id's rows stay behind, see below). A table or column rename also
   records a manual data-migration mapping (old → new) automatically — see `thinkwise-sf-deployment`'s
   "Data migration mapping". **It also leaves the old id's translation object behind as an orphan** — the renamed
   column/domain gets a fresh `transl_object`/`transl_object_transl` under its new id, but the old id's
@@ -170,18 +172,66 @@ relevant platform.
   but its identity.
 - **A column can be calculated/expression-backed (`calculated_field_type` non-zero) instead of physically stored** — it reads back identically to a real column on a normal query, with no visible difference. See "Calculated columns" below for the different kinds and when (rarely) to reach for one; this matters most when writing hand-written SQL against the table directly (control procedures, migrations) — see `thinkwise-sf-control-procedures`'s "Calculated columns are not physical" note before including such a column in an insert/update/merge statement.
 
-## Data sensitivity classification
+## Data sensitivity classification — set it on every column you add, every time
 
-Every column carries a data-sensitivity/privacy classification, and a Software Factory validation
-flags any column left at its undecided default — more strongly for columns the platform can already
-infer are *likely* sensitive from their name/domain. Decide it deliberately when creating a column,
-the same as its domain/type: for an obviously personal or confidential field (name, email address,
-national id, financial account, health data) set the classification explicitly rather than leaving it
-unset; for a column where sensitivity genuinely isn't obvious, ask the user rather than guessing — this
-has real compliance consequences, not just a lint warning. Set it with `task_set_data_sensitive`,
-bound to `col_data_sensitivity_overview` (key `tab_id`, `col_id`): `data_sensitive` no 0, yes 1,
-undecided 2; with yes, `anonymize_type` is mandatory (sample data set 0, random value 1,
-expression 2). A foreign-key column follows the classification of the key it references.
+**Hard rule: every table column you add gets an explicit data-sensitivity value (`no` or `yes`) in the
+same `stage_and_commit_resources` call that creates it.** Put the edit right after the `col` add.
+"Undecided" is never an end state. A Software Factory validation flags undecided columns, and the
+setting decides what an anonymized database copy exposes, so this is a compliance matter, not a lint
+warning. A real model ended up with 222 undecided columns because this section used to be advice
+("decide it deliberately") instead of a required step and a final check.
+
+**It belongs in the plan.** List each new column's classification in the column plan you show for
+confirmation, next to its presentation settings. Propose a value per column. Ask the user only about
+groups that are genuinely ambiguous, and never apply a guess silently.
+
+| Propose | Columns |
+|---|---|
+| **Yes** | Names of natural persons, e-mail, phone, address, national ID, user/account names (e.g. a `user_name` domain), health data, bank/financial account numbers |
+| **Ask (usually yes)** | Free-text bodies that can hold personal details (description, content, notes, explanation); customer/company names (confidential business data) |
+| **No** | IDs and codes, statuses/enums, dates, scores, amounts, flags, links, product and planning data |
+
+**With yes, choose an anonymization.** Order the properties `data_sensitive` → `anonymize_type` →
+`sample_data_set_id` or `expression`. `anonymize_type` values: sample data set 0, random value 1,
+expression 2.
+- **Sample data sets** are global, not per model (`/sample_data_set`, no `model_id`): 1 First names,
+  8 Sur names, 15 User names, 16 Company names, 17 Email addresses, 18 Phone numbers (Dutch),
+  19 Full names, 10–13 Dutch prefixes/streets/zip codes/cities, 14 Creditcard numbers.
+- **An expression** is SQL, so give it as a quoted literal, e.g. `'Anonymized text'`.
+- ⚠ A sample data set on a **primary-key** column can produce duplicate keys when the set has fewer
+  values than the table has rows. Flag this to the user.
+
+**Write recipe (Indicium MCP)**, verified 2026-12-18. The `col_data_sensitivity_overview` row exists as
+soon as the `col` is committed, and it can be edited later in the same call:
+
+```json
+{"action": "edit", "entity_set": "col_data_sensitivity_overview",
+ "key": {"model_id": "<model>", "branch_id": "<branch>", "tab_id": "<tab>", "col_id": "<col>"},
+ "properties": [{"property": "data_sensitive", "value": 1, "value_kind": "data"},
+                {"property": "anonymize_type", "value": 0, "value_kind": "data"},
+                {"property": "sample_data_set_id", "value": 19, "value_kind": "data"}]}
+```
+
+`data_sensitive`: no 0, yes 1, undecided 2. The bound task `task_set_data_sensitive` on the same
+entity also works, but it has to be staged one column at a time.
+
+**What this rule does not cover:**
+- **Foreign-key columns:** these have `by_dependency` set, are read-only, and take the value of the
+  column they reference. They keep showing undecided (`data_sensitive` 2, `data_sensitive_icon` 3)
+  even after their source is set. That is inheritance, not a gap.
+- **Identity primary keys and view columns:** these are not listed in the overview at all.
+- **Trace-field audit columns** (`insert_user`, …): these come pre-set.
+
+**Final gate: verify with a query as the last step of every modeling task.** Run it across the whole
+branch, the same way as the translation gate under "Translating new objects":
+
+```
+/col_data_sensitivity_overview?$filter=model_id eq '<model>' and branch_id eq '<branch>' and data_sensitive eq 2 and by_dependency eq null&$select=tab_id,col_id,dom_id
+```
+
+The task is done only when this returns zero rows. On a shared branch, classify the columns you added
+and report the rest to the user instead of changing them. For a total, use `/$count` with the same
+filter: `$apply=groupby` on this entity answers 500.
 
 ## Calculated columns
 
@@ -207,6 +257,9 @@ it is where these settings get silently left at their defaults.
 
 The same applies when a table changes later: a column added to an existing table joins the existing
 plan (its group, its order, its sort/filter behaviour) in the write that creates it.
+
+The column's **data-sensitivity classification** is part of that same plan and that same write: see
+"Data sensitivity classification" above.
 
 ## Column order
 - **Primary key columns come first**, in the order they appear in the key. For weak entities and link tables, that means the foreign key(s) to the parent(s)/linked table(s) come before the entity's own discriminating column(s) — mirroring the strong → weak ordering rule for composite primary keys.
@@ -360,6 +413,10 @@ Every skill that creates translatable objects (`thinkwise-sf-views`,
 `thinkwise-sf-tasks`, `thinkwise-sf-menus`, and any plan produced by
 `thinkwise-sf-build-planner`) points back to this query as its own final gate rather
 than repeating it — treat this section as the canonical source for it.
+
+**There are two final gates, and a modeling task that added table columns needs both:** this
+translation query, and the data-sensitivity query under "Data sensitivity classification" above. Both
+must return zero rows.
 
 ## Integrity, structure, and consistency
 - **Enforce referential integrity at the database level.** Enable "check integrity" on every foreign key reference unless there's a specific reason not to (e.g. deliberately historical/soft references, or a reference into a view — see "References (foreign keys)" above, where `check_ref = false` is the norm since a view carries no physical FK constraint) — relying on application logic alone invites orphaned records the moment something bypasses the normal flow.

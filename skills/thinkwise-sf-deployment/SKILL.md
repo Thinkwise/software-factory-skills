@@ -148,6 +148,9 @@ Only ask the user to pick a branch (per `thinkwise-sf-base`) if more than one ro
 
 ## Monitoring a job
 
+Polling may go to a Haiku subagent. A `wait_for_user` pause or a failure comes back to the main
+thread (see `thinkwise-sf-base`'s `references/model_tiering.md`).
+
 `definition_generation_overview` (key `job_id, model_id, branch_id`) is the job header:
 
 ```

@@ -83,6 +83,12 @@ as soon as that record commits; the keys are predictable, so no query is needed 
    `process_action_modeler_fixed_input` row keyed by `input_parmtr_id='open_doc_floating'` — edit it to
    `assignment_method='literal_constant'`, `constant_enum_value='open_doc_floating_modal'`.
 
+**A table-task action does not collect process variables across a multi-row selection.** Mapping an
+`execute_tab_task` action's in/out parameters to variables in order to gather all selected rows (a
+count, "first and second row") yields one row's values only. To run once for the whole selection,
+give the task an XML multiselect parameter and return what the flow needs as task outputs. See
+`thinkwise-sf-tasks`, `references/multirow_execution.md`.
+
 **A given `process_variable` can only be the output target of one binding per action.** Assigning two
 different output rows on the same action to the same variable (e.g. both a `col_output` and a
 `task_parmtr_output` pointed at the same variable, left over from an earlier wrong attempt) causes a

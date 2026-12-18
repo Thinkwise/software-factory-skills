@@ -117,6 +117,9 @@ skill's own text conflicts with these, follow these.
   by the approved plan — including the plan itself needing to change, which means re-present and
   re-confirm. A status line, a finished step, or ordinary uncertainty you can resolve with a
   recommended call are *not* reasons to stop.
+- **Model tiering and subagent delegation** (which model plans, builds and fills in; when delegation
+  pays off; the `Agent` mechanics; the brief contract; guardrails; wrong-tier sessions; claude.ai/ThinkIT):
+  read `references/model_tiering.md` before you plan a raw goal or run an approved multi-step plan.
 - **Verify unfamiliar field names with a live sample before querying on them.** Field naming isn't
   predictable from convention or from a sibling entity's schema — a display/label field doesn't always
   follow `<name>_description` (`menu` has no description field at all), and a dependent entity's id
@@ -274,9 +277,10 @@ is known up front (a cube needs `cube`/`cube_field`/`cube_view`/`cube_view_field
 
 **Exception:** any entity carrying an `unlink_generated_object` bound task embeds the full
 multi-hundred-value `type_of_object` enum verbatim, and batching several such entities can hit a hard
-token limit. The same goes for entities and tasks with many variants or large enums
-(`template_prog_object_item`, `unit_test_col_filter`, the translation approval task — one answer ran to
-~78 KB). Request those one at a time — or, when the only question is the entity's own field names,
+token limit. Most modeled objects carry one, e.g. `tab`, `task`, `ref`, `control_proc` (`ref` + `task`
+in one call answered ~164K characters). The same goes for entities and tasks with many variants or large enums
+(`template_prog_object_item`, `unit_test_col_filter`, `transl_object_transl`, the translation approval
+task — one answer ran to ~78 KB). Request those one at a time — or, when the only question is the entity's own field names,
 use a live sample read (`$top=1`, no `$select`) instead, which answers it far more cheaply.
 
 ### A single field's value can be truncated when read back, with no error
@@ -338,3 +342,9 @@ connection settings, database servers, IAM configurations and branch access. A r
 back with a message that explains why and what to do instead — relay it. Branch names may contain
 letters, digits, `.`, `_` and `-`; a branch an agent creates gets an automatically assigned database
 name.
+
+### A deployed screen fails at runtime
+
+For diagnosing a Universal UI error from a browser HAR (finding the failing OData request, decoding the
+base64 `tsfmessages` response header that carries the executed SQL and database error, mapping it back
+to the model), read `references/runtime_troubleshooting.md`.

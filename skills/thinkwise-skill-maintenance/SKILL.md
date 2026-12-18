@@ -207,7 +207,8 @@ drafting any suggested addition in step 4, and treat a violation in existing tex
 7. **Never duplicate across skills.** One canonical home per fact, a one-line pointer everywhere else
    — never the full explanation twice. `mcp_base` owns the shared conventions and write hazards;
    `conditional_layouts` owns the "should this object get one?" test; `tasks` owns task creation
-   order; `translation_objects` owns the translation gate; `icons` owns icon assignment.
+   order; `translation_objects` owns the translation gate; `icons` owns icon assignment; `base`
+   (`references/model_tiering.md`) owns model tiering and subagent delegation.
 8. **When a SKILL.md points at its own reference file, it must not also summarize it.** They load
    together, so the duplication costs twice.
 9. **Name a new skill to the established scheme — never invent a prefix.** Exactly three tiers exist:

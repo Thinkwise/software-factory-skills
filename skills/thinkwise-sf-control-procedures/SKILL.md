@@ -296,6 +296,8 @@ For a full worked example of weaving idempotent demo/seed data into `ug_after_up
 
 ## Authoring the SQL itself
 
+Choose the model by the logic's complexity: see `thinkwise-sf-base`'s `references/model_tiering.md`, "Writing code".
+
 Four things govern the SQL you write in a template: the dialect it must be written in, the Thinkwise
 SQL style rules, the meta/dynamic-model-code form, and the 2026.2 `_query`-split for calculated
 columns. **Read `references/sql_dialects.md` before writing any SQL, and

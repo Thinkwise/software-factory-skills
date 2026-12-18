@@ -209,6 +209,8 @@ trigger it), ask one focused question rather than guessing.
 
 ## Step 6 — Output
 
+Choose the model by the logic's complexity: see `thinkwise-sf-base`'s `references/model_tiering.md`, "Writing code".
+
 Deliver according to the assignment mode (Step 2b):
 
 - **Static, no parameters** — emit only the fragment.
